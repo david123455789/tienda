@@ -155,7 +155,7 @@ async function tallaAgotadaEnMaximilian(nombre, color, handle, talla) {
 
   const clave = claveTitulo(talla);
   const coinciden = clave
-    ? variantesBase.filter(v => [v.option1, v.option2, v.option3].some(o => claveTitulo(o) === clave))
+    ? variantesBase.filter(v => [v.option1, v.option2, v.option3].some(o => claveTitulo(String(o || '').split('(')[0]) === clave))
     : [];
   const revisar = coinciden.length ? coinciden : variantesBase;
 

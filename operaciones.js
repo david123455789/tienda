@@ -602,14 +602,18 @@ function disponibilidadMaximilian(nombre, color, handle, tallasTexto) {
   const mx = productoMaximilianDe(nombre, color, handle);
   if (!mx || !mx.v.length) return { sinStock: false, tallasAgotadas: [] };
 
-  const sinStock = mx.v.every(v => !v.a);
+  const claveColor = claveTitulo(color);
+  const deColor = mx.v.filter(v => v.o.some(o => claveTitulo(o) === claveColor));
+  const base = deColor.length ? deColor : mx.v;
+
+  const sinStock = base.every(v => !v.a);
   const tallasAgotadas = String(tallasTexto || '')
     .split(',')
     .map(t => t.trim())
     .filter(Boolean)
     .filter(talla => {
       const clave = claveTitulo(talla);
-      const coinciden = mx.v.filter(v => v.o.some(o => claveTitulo(o) === clave));
+      const coinciden = base.filter(v => v.o.some(o => claveTitulo(String(o).split('(')[0]) === clave));
       return coinciden.length > 0 && coinciden.every(v => !v.a);
     });
 
