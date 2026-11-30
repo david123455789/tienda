@@ -107,6 +107,61 @@ function errorCatalogo(mensaje, status = 400) {
   return error;
 }
 
+let cacheMaximilian = { datos: null, hasta: 0 };
+
+async function leerMaximilian() {
+  if (cacheMaximilian.datos && Date.now() < cacheMaximilian.hasta) return cacheMaximilian.datos;
+
+  const todos = [];
+  for (let pagina = 1; pagina <= 6; pagina++) {
+    const controlador = new AbortController();
+    const reloj = setTimeout(() => controlador.abort(), 4000);
+    try {
+      const r = await fetch(`https://maximilianequestrian.com/products.json?limit=250&page=${pagina}`, {
+        signal: controlador.signal,
+        headers: { accept: 'application/json' }
+      });
+      if (!r.ok) return null;
+      const lista = (await r.json()).products || [];
+      todos.push(...lista);
+      if (lista.length < 250) break;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(reloj);
+    }
+  }
+
+  cacheMaximilian = { datos: todos, hasta: Date.now() + 2 * 60 * 1000 };
+  return todos;
+}
+
+function claveTitulo(texto) {
+  return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+async function tallaAgotadaEnMaximilian(nombre, color, handle, talla) {
+  const lista = await leerMaximilian();
+  if (!lista) return false;
+
+  const h = String(handle || '').trim().toLowerCase();
+  const claves = [claveTitulo(`${nombre} (${color})`), claveTitulo(`${nombre} ${color}`)];
+  const mx = (h && lista.find(p => p.handle === h)) || lista.find(p => claves.includes(claveTitulo(p.title)));
+  if (!mx || !(mx.variants || []).length) return false;
+
+  const claveColor = claveTitulo(color);
+  const deColor = mx.variants.filter(v => [v.option1, v.option2, v.option3].some(o => claveTitulo(o) === claveColor));
+  const variantesBase = deColor.length ? deColor : mx.variants;
+
+  const clave = claveTitulo(talla);
+  const coinciden = clave
+    ? variantesBase.filter(v => [v.option1, v.option2, v.option3].some(o => claveTitulo(o) === clave))
+    : [];
+  const revisar = coinciden.length ? coinciden : variantesBase;
+
+  return revisar.every(v => !v.available);
+}
+
 const COSTO_ENVIO = 280;
 const ENVIO_GRATIS_DESDE = 5000;
 
@@ -144,6 +199,8 @@ async function validarProductos(productosCliente, tipoEntrega) {
     );
 
     let precio;
+    let handleMax = '';
+    let colorMax = '';
 
     if (susVariantes.length) {
       const color = normalizar(item.color);
@@ -160,6 +217,8 @@ async function validarProductos(productosCliente, tipoEntrega) {
       }
 
       precio = numero(variante.precio);
+      handleMax = variante.handle_maximilian || '';
+      colorMax = variante.color || '';
     } else {
       precio = numero(producto.precio);
     }
@@ -171,6 +230,13 @@ async function validarProductos(productosCliente, tipoEntrega) {
     if (Math.abs(precio - Number(item.precio)) > 0.01) {
       throw errorCatalogo(
         `El precio de "${producto.nombre}" cambió. Recarga la página e intenta de nuevo.`,
+        409
+      );
+    }
+
+    if (await tallaAgotadaEnMaximilian(producto.nombre, colorMax, handleMax, item.talla)) {
+      throw errorCatalogo(
+        `"${producto.nombre}"${item.talla ? ' en talla ' + item.talla : ''} se agotó. Quítalo del carrito o elige otra opción.`,
         409
       );
     }

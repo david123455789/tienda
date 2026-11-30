@@ -4284,3 +4284,10 @@ html.cargando-ruta.ruta-producto .carga-producto{display:grid}
     right: 6px;
   }
 }
+
+.size-grid button.talla-agotada {
+  opacity: 0.45;
+  text-decoration: line-through;
+  cursor: not-allowed;
+  background: transparent;
+}

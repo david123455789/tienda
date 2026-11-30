@@ -383,6 +383,7 @@ function vistaListaVisible() {
 }
 
 async function cargarProductos() {
+  await cargarAgotadosMaximilian();
   const INTENTOS = 4;
   let ultimoError = null;
   let lista = [];
@@ -579,19 +580,75 @@ function estaActivo(valor) {
   return String(valor || '').trim().toUpperCase() === 'SI';
 }
 
+let agotadosMax = null;
+
+function claveTitulo(texto) {
+  return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+function productoMaximilianDe(nombre, color, handle) {
+  if (!agotadosMax) return null;
+  const lista = agotadosMax.productos;
+  if (handle) {
+    const h = String(handle).trim().toLowerCase();
+    const porHandle = lista.find(p => p.h === h);
+    if (porHandle) return porHandle;
+  }
+  const claves = [claveTitulo(`${nombre} (${color})`), claveTitulo(`${nombre} ${color}`)];
+  return lista.find(p => claves.includes(claveTitulo(p.t))) || null;
+}
+
+function disponibilidadMaximilian(nombre, color, handle, tallasTexto) {
+  const mx = productoMaximilianDe(nombre, color, handle);
+  if (!mx || !mx.v.length) return { sinStock: false, tallasAgotadas: [] };
+
+  const sinStock = mx.v.every(v => !v.a);
+  const tallasAgotadas = String(tallasTexto || '')
+    .split(',')
+    .map(t => t.trim())
+    .filter(Boolean)
+    .filter(talla => {
+      const clave = claveTitulo(talla);
+      const coinciden = mx.v.filter(v => v.o.some(o => claveTitulo(o) === clave));
+      return coinciden.length > 0 && coinciden.every(v => !v.a);
+    });
+
+  return { sinStock, tallasAgotadas };
+}
+
+async function cargarAgotadosMaximilian() {
+  try {
+    const respuesta = await Promise.race([
+      fetch('/agotados-maximilian.json').then(r => (r.ok ? r.json() : null)),
+      new Promise(resolve => setTimeout(() => resolve(null), 2500))
+    ]);
+    if (respuesta && Array.isArray(respuesta.productos)) agotadosMax = respuesta;
+  } catch (error) {  }
+}
+
 function crearProductosDesdeSheets(productosRows, variantesRows) {
   const variantesActivas = variantesRows
     .filter(variante => estaActivo(variante.activo))
-    .map(variante => ({
+    .map(variante => {
+      const producto = productosRows.find(p => p.slug === variante.producto_slug);
+      const disp = disponibilidadMaximilian(
+        producto ? producto.nombre : '',
+        variante.color,
+        variante.handle_maximilian,
+        variante.tallas
+      );
+      return {
       id_variante: Number(variante.id_variante),
       producto_slug: variante.producto_slug,
       color: variante.color,
       precio: Number(variante.precio),
       price: Number(variante.precio),
-      stock: Number(variante.stock),
+      stock: disp.sinStock ? 0 : Number(variante.stock),
       tallas: variante.tallas,
+      tallasAgotadas: disp.tallasAgotadas,
       image_url: variante.imagen_url
-    }));
+      };
+    });
 
   return productosRows
     .filter(producto => estaActivo(producto.activo))
@@ -2958,13 +3015,25 @@ function renderizarTallas(tallasTexto) {
     return;
   }
 
-  tallaSeleccionada = tallas[0];
+  const agotadas = varianteActual && varianteActual.tallas === tallasTexto && varianteActual.tallasAgotadas
+    ? varianteActual.tallasAgotadas
+    : [];
+  const primeraLibre = tallas.findIndex(t => !agotadas.includes(t));
+  const indiceInicial = primeraLibre >= 0 ? primeraLibre : 0;
+
+  tallaSeleccionada = tallas[indiceInicial];
 
   tallas.forEach((talla, index) => {
     const boton = document.createElement('button');
     boton.textContent = talla;
 
-    if (index === 0) {
+    if (agotadas.includes(talla)) {
+      boton.classList.add('talla-agotada');
+      boton.disabled = true;
+      boton.title = 'Agotado';
+    }
+
+    if (index === indiceInicial) {
       boton.classList.add('selected');
     }
 
