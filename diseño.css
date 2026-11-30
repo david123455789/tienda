@@ -3966,3 +3966,21 @@ html.cargando-ruta.ruta-producto .carga-producto{display:grid}
   background: var(--black);
   color: #fff;
 }
+
+@media (max-width: 430px) {
+  .site-header { padding: 8px 4px; gap: 2px; }
+  .site-header .brand-logo-img { height: 30px; }
+  .site-header .navbar { gap: 3px; }
+  .site-header .menu-label { font-size: 0.52rem; letter-spacing: 0.1px; }
+  .site-header .dropdown-btn { padding: 4px 1px; }
+  .site-header .header-icon { width: 19px; height: 19px; }
+  .site-header .nav-link { padding-left: 1px; padding-right: 1px; }
+  .site-header .cart-btn { flex: 0 0 auto; }
+  .site-header #cart-count { top: -3px; right: -3px; width: 15px; height: 15px; min-width: 15px; font-size: 0.55rem; }
+}
+
+@media (max-width: 350px) {
+  .site-header .brand-logo-img { height: 26px; }
+  .site-header .menu-label { font-size: 0.46rem; }
+  .site-header .header-icon { width: 17px; height: 17px; }
+}
