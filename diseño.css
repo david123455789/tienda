@@ -4169,3 +4169,118 @@ html.cargando-ruta.ruta-producto .carga-producto{display:grid}
     padding: 11px 20px 11px 48px;
   }
 }
+
+#productos-destacados.carrusel-destacados {
+  --w: 320px;
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  grid-template-columns: none;
+  gap: 0;
+}
+
+.carrusel-pista {
+  position: relative;
+  height: calc(var(--w) * 1.25 + 170px);
+  perspective: 1400px;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.carrusel-item {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: var(--w);
+  margin-left: calc(var(--w) / -2);
+  transform: translateX(calc(var(--tx) * var(--w))) rotateY(calc(var(--rot) * 1deg)) scale(var(--esc));
+  transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.55s ease;
+}
+
+.carrusel-item .producto {
+  background: var(--ivory);
+  border-radius: 14px;
+  filter: drop-shadow(0 16px 24px rgba(31, 31, 31, 0.18));
+  overflow: hidden;
+  padding-bottom: 16px;
+  cursor: pointer;
+}
+
+#productos-destacados .carrusel-item .producto-imagen {
+  width: 100%;
+  height: calc(var(--w) * 1.25);
+  object-fit: contain;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.carrusel-item:not(.activo) .producto {
+  cursor: pointer;
+}
+
+.carrusel-flecha {
+  position: absolute;
+  top: calc(var(--w) * 0.62 + 10px);
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--charcoal);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  z-index: 50;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.carrusel-flecha:hover {
+  transform: scale(1.08);
+}
+
+.carrusel-flecha:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.carrusel-flecha svg {
+  width: 22px;
+  height: 22px;
+}
+
+.carrusel-anterior {
+  left: 14px;
+}
+
+.carrusel-siguiente {
+  right: 14px;
+}
+
+@media (max-width: 700px) {
+  #productos-destacados.carrusel-destacados {
+    --w: min(66vw, 280px);
+  }
+
+  .carrusel-pista {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+  }
+
+  .carrusel-flecha {
+    width: 38px;
+    height: 38px;
+  }
+
+  .carrusel-anterior {
+    left: 6px;
+  }
+
+  .carrusel-siguiente {
+    right: 6px;
+  }
+}

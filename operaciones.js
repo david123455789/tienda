@@ -993,13 +993,124 @@ function mostrarProductosAleatorios() {
     return;
   }
 
-  const productosMezclados = [...productos].sort(() => Math.random() - 0.5);
-  const seleccionados = productosMezclados.slice(0, 3);
+  const seleccionados = [...productos].sort(() => Math.random() - 0.5).slice(0, 8);
+  construirCarruselDestacados(seleccionados);
+}
 
-  seleccionados.forEach(product => {
-    const card = crearCardProducto(product, true);
-    productosDestacados.appendChild(card);
+function construirCarruselDestacados(lista) {
+  const total = lista.length;
+  const circular = total >= 4;
+  const desplazamiento = [0, 0.68, 1.12];
+  const giro = [0, 26, 34];
+  const escala = [1, 0.86, 0.74];
+  const opacidad = [1, 0.9, 0.6];
+  let activo = 0;
+  let inicioX = null;
+  let arrastrado = false;
+
+  productosDestacados.classList.add('carrusel-destacados');
+  productosDestacados.innerHTML = '';
+
+  const pista = document.createElement('div');
+  pista.className = 'carrusel-pista';
+
+  const items = lista.map((product, i) => {
+    const item = document.createElement('div');
+    item.className = 'carrusel-item';
+    item.appendChild(crearCardProducto(product, i < 2 || i === total - 1));
+    pista.appendChild(item);
+    return item;
   });
+
+  const flecha = (clase, etiqueta, trazo) => {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'carrusel-flecha ' + clase;
+    boton.setAttribute('aria-label', etiqueta);
+    boton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + trazo + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    return boton;
+  };
+
+  const anterior = flecha('carrusel-anterior', 'Producto anterior', 'M14.5 6l-6 6 6 6');
+  const siguiente = flecha('carrusel-siguiente', 'Producto siguiente', 'M9.5 6l6 6-6 6');
+
+  productosDestacados.append(pista, anterior, siguiente);
+
+  function distancia(i) {
+    let d = i - activo;
+    if (circular) {
+      if (d > total / 2) d -= total;
+      else if (d < -total / 2) d += total;
+    }
+    return d;
+  }
+
+  function pintar() {
+    items.forEach((item, i) => {
+      const d = distancia(i);
+      const a = Math.abs(d);
+      const lado = d < 0 ? -1 : 1;
+      const visible = a <= 2;
+
+      item.classList.toggle('activo', d === 0);
+      item.style.setProperty('--tx', visible ? lado * desplazamiento[a] : lado * 1.4);
+      item.style.setProperty('--rot', visible ? lado * giro[a] : lado * 40);
+      item.style.setProperty('--esc', visible ? escala[a] : 0.6);
+      item.style.opacity = visible ? opacidad[a] : 0;
+      item.style.zIndex = String(10 - Math.min(a, 9));
+      item.style.pointerEvents = visible ? 'auto' : 'none';
+    });
+
+    anterior.disabled = !circular && activo === 0;
+    siguiente.disabled = !circular && activo === total - 1;
+  }
+
+  function ir(destino) {
+    if (circular) activo = (destino + total) % total;
+    else activo = Math.max(0, Math.min(total - 1, destino));
+    pintar();
+  }
+
+  anterior.addEventListener('click', () => ir(activo - 1));
+  siguiente.addEventListener('click', () => ir(activo + 1));
+
+  items.forEach((item, i) => {
+    item.addEventListener('click', event => {
+      if (arrastrado) {
+        arrastrado = false;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (i !== activo) {
+        event.preventDefault();
+        event.stopPropagation();
+        ir(i);
+      }
+    }, true);
+  });
+
+  pista.addEventListener('pointerdown', event => {
+    inicioX = event.clientX;
+    arrastrado = false;
+  });
+
+  pista.addEventListener('pointermove', event => {
+    if (inicioX !== null && Math.abs(event.clientX - inicioX) > 8) arrastrado = true;
+  });
+
+  pista.addEventListener('pointerup', event => {
+    if (inicioX === null) return;
+    const dx = event.clientX - inicioX;
+    inicioX = null;
+    if (Math.abs(dx) > 40) ir(activo + (dx < 0 ? 1 : -1));
+  });
+
+  pista.addEventListener('pointercancel', () => {
+    inicioX = null;
+  });
+
+  pintar();
 }
 
 function crearCardProducto(product, prioridad) {
