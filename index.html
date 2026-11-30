@@ -72,6 +72,11 @@
 <body>
 
 <header class="site-header">
+  <button id="btn-hamburguesa" class="btn-hamburguesa" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu-movil">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+  </button>
  <a href="#" class="brand-link" id="logo-inicio" aria-label="Inicio">
   <img src="imagenes/logo.png" alt="In Equestrian Shop" class="brand-logo-img">
   <span class="brand-divider" aria-hidden="true"></span>
@@ -226,6 +231,15 @@
     </button>
   </nav>
 </header>
+
+<div id="menu-movil-fondo" class="menu-movil-fondo"></div>
+<aside id="menu-movil" class="menu-movil" aria-hidden="true" aria-label="Menú">
+  <div class="menu-movil-cabecera">
+    <span>Menú</span>
+    <button id="cerrar-menu-movil" class="cerrar-menu-movil" type="button" aria-label="Cerrar menú">&times;</button>
+  </div>
+  <nav id="menu-movil-lista" class="menu-movil-lista" aria-label="Categorías"></nav>
+</aside>
 
 <div class="barra-anuncios" id="barra-anuncios" role="region" aria-label="Avisos de la tienda">
   <p class="anuncio activo">Recoge gratis en la boutique</p>

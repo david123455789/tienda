@@ -104,6 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
   cargarVideoInicio();
   prepararRutaInicial();
   configurarMenu();
+  configurarMenuMovil();
   configurarDetalleProducto();
   configurarCarrito();
   configurarBusqueda();
@@ -119,6 +120,70 @@ document.addEventListener('DOMContentLoaded', () => {
   confirmarLinkClipSiAplica();
   confirmarStripeSiAplica();
 });
+
+function configurarMenuMovil() {
+  const boton = document.getElementById('btn-hamburguesa');
+  const panel = document.getElementById('menu-movil');
+  const fondo = document.getElementById('menu-movil-fondo');
+  const lista = document.getElementById('menu-movil-lista');
+  const cerrar = document.getElementById('cerrar-menu-movil');
+  const referencia = document.getElementById('btn-buscar');
+  if (!boton || !panel || !fondo || !lista || !referencia) return;
+
+  const consulta = window.matchMedia('(max-width: 700px)');
+  const menus = Array.from(document.querySelectorAll('.menu-principal'));
+
+  function abrirMenuMovil() {
+    cerrarPanelBusqueda();
+    panel.classList.add('abierto');
+    fondo.classList.add('visible');
+    panel.setAttribute('aria-hidden', 'false');
+    boton.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('menu-movil-abierto');
+  }
+
+  function cerrarMenuMovil() {
+    panel.classList.remove('abierto');
+    fondo.classList.remove('visible');
+    panel.setAttribute('aria-hidden', 'true');
+    boton.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('menu-movil-abierto');
+    menus.forEach(menu => menu.classList.remove('open'));
+  }
+
+  function colocarMenus() {
+    menus.forEach(menu => {
+      if (consulta.matches) lista.appendChild(menu);
+      else referencia.parentNode.insertBefore(menu, referencia);
+    });
+    if (!consulta.matches) cerrarMenuMovil();
+  }
+
+  boton.addEventListener('click', event => {
+    event.stopPropagation();
+    if (panel.classList.contains('abierto')) cerrarMenuMovil();
+    else abrirMenuMovil();
+  });
+
+  cerrar.addEventListener('click', cerrarMenuMovil);
+  fondo.addEventListener('click', cerrarMenuMovil);
+
+  panel.addEventListener('click', event => {
+    if (event.target.closest('[data-categoria]')) cerrarMenuMovil();
+  }, true);
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') cerrarMenuMovil();
+  });
+
+  const logo = document.getElementById('logo-inicio');
+  if (logo) logo.addEventListener('click', cerrarMenuMovil);
+
+  if (consulta.addEventListener) consulta.addEventListener('change', colocarMenus);
+  else consulta.addListener(colocarMenus);
+
+  colocarMenus();
+}
 
 function configurarMenu() {
   const dropdowns = Array.from(document.querySelectorAll('.menu-principal'));
