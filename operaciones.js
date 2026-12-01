@@ -581,6 +581,7 @@ function estaActivo(valor) {
 }
 
 let agotadosMax = null;
+let gripSeleccionado = '';
 
 function claveTitulo(texto) {
   return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -598,26 +599,35 @@ function productoMaximilianDe(nombre, color, handle) {
   return lista.find(p => claves.includes(claveTitulo(p.t))) || null;
 }
 
-function disponibilidadMaximilian(nombre, color, handle, tallasTexto) {
-  const mx = productoMaximilianDe(nombre, color, handle);
-  if (!mx || !mx.v.length) return { sinStock: false, tallasAgotadas: [] };
+function variantesDeGrip(base, grip) {
+  const clave = claveTitulo(grip);
+  if (!clave) return base;
+  const conGrip = base.filter(v => v.o.some(o => claveTitulo(o) === clave));
+  return conGrip.length ? conGrip : base;
+}
 
-  const claveColor = claveTitulo(color);
-  const deColor = mx.v.filter(v => v.o.some(o => claveTitulo(o) === claveColor));
-  const base = deColor.length ? deColor : mx.v;
-
-  const sinStock = base.every(v => !v.a);
-  const tallasAgotadas = String(tallasTexto || '')
+function tallasAgotadasEn(base, tallasTexto, grip) {
+  const elegidas = variantesDeGrip(base, grip);
+  return String(tallasTexto || '')
     .split(',')
     .map(t => t.trim())
     .filter(Boolean)
     .filter(talla => {
       const clave = claveTitulo(talla);
-      const coinciden = base.filter(v => v.o.some(o => claveTitulo(String(o).split('(')[0]) === clave));
+      const coinciden = elegidas.filter(v => v.o.some(o => claveTitulo(String(o).split('(')[0]) === clave));
       return coinciden.length > 0 && coinciden.every(v => !v.a);
     });
+}
 
-  return { sinStock, tallasAgotadas };
+function disponibilidadMaximilian(nombre, color, handle) {
+  const mx = productoMaximilianDe(nombre, color, handle);
+  if (!mx || !mx.v.length) return { sinStock: false, base: null };
+
+  const claveColor = claveTitulo(color);
+  const deColor = mx.v.filter(v => v.o.some(o => claveTitulo(o) === claveColor));
+  const base = deColor.length ? deColor : mx.v;
+
+  return { sinStock: base.every(v => !v.a), base };
 }
 
 async function cargarAgotadosMaximilian() {
@@ -638,8 +648,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
       const disp = disponibilidadMaximilian(
         producto ? producto.nombre : '',
         variante.color,
-        variante.handle_maximilian,
-        variante.tallas
+        variante.handle_maximilian
       );
       return {
       id_variante: Number(variante.id_variante),
@@ -649,7 +658,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
       price: Number(variante.precio),
       stock: disp.sinStock ? 0 : Number(variante.stock),
       tallas: variante.tallas,
-      tallasAgotadas: disp.tallasAgotadas,
+      mxVariantes: disp.base,
       image_url: variante.imagen_url
       };
     });
@@ -3005,7 +3014,7 @@ function obtenerLista(valor) {
     .filter(Boolean);
 }
 
-function renderizarTallas(tallasTexto) {
+function renderizarTallas(tallasTexto, conservar) {
   const sizeGrid = document.querySelector('.size-grid');
   if (!sizeGrid) return;
 
@@ -3019,13 +3028,27 @@ function renderizarTallas(tallasTexto) {
     return;
   }
 
-  const agotadas = varianteActual && varianteActual.tallas === tallasTexto && varianteActual.tallasAgotadas
-    ? varianteActual.tallasAgotadas
+  const actual = varianteActual && varianteActual.tallas === tallasTexto ? varianteActual : null;
+  const agotadas = actual && actual.mxVariantes
+    ? tallasAgotadasEn(actual.mxVariantes, tallasTexto, gripSeleccionado)
     : [];
-  const primeraLibre = tallas.findIndex(t => !agotadas.includes(t));
+  const previa = conservar ? tallas.findIndex(t => t === tallaSeleccionada && !agotadas.includes(t)) : -1;
+  const primeraLibre = previa >= 0 ? previa : tallas.findIndex(t => !agotadas.includes(t));
   const indiceInicial = primeraLibre >= 0 ? primeraLibre : 0;
 
   tallaSeleccionada = tallas[indiceInicial];
+
+  if (actual) {
+    const bloquear = Number(actual.stock) <= 0 || tallas.every(t => agotadas.includes(t));
+    if (btnAgregarCarrito) {
+      btnAgregarCarrito.disabled = bloquear;
+      btnAgregarCarrito.textContent = bloquear ? 'Agotado' : 'Agregar al carrito';
+    }
+    if (btnComprarAhora) {
+      btnComprarAhora.disabled = bloquear;
+      btnComprarAhora.textContent = bloquear ? 'Agotado' : 'Comprar';
+    }
+  }
 
   tallas.forEach((talla, index) => {
     const boton = document.createElement('button');
@@ -3091,6 +3114,8 @@ function renderizarGrip(gripTexto) {
       });
 
       boton.classList.add('selected');
+
+      if (varianteActual && varianteActual.tallas) renderizarTallas(varianteActual.tallas, true);
     });
 
     gripGrid.appendChild(boton);
