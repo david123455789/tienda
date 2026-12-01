@@ -1266,6 +1266,7 @@ function crearCardProducto(product, prioridad) {
 
 function mostrarDetalleProducto(product) {
   productoActual = product;
+  gripSeleccionado = '';
   cantidadProducto = 1;
 
   if (qtyValue) {
@@ -1316,7 +1317,7 @@ function mostrarDetalleProducto(product) {
 
   renderizarVariantes(product);
 
-  renderizarGrip(product.grip);
+  if (!(product.variantes || []).length) renderizarGrip(product.grip, null, false);
 
   if (vistaInicio) vistaInicio.classList.add('oculto');
   if (vistaColeccion) vistaColeccion.classList.add('oculto');
@@ -1461,6 +1462,7 @@ function aplicarVariante(variant) {
     btnComprarAhora.textContent = sinStock ? 'Agotado' : 'Comprar';
   }
 
+  renderizarGrip(productoActual ? productoActual.grip : '', variant, true);
   renderizarTallas(variant.tallas);
 }
 
@@ -3079,12 +3081,19 @@ function renderizarTallas(tallasTexto, conservar) {
   });
 }
 
-function renderizarGrip(gripTexto) {
+function renderizarGrip(gripTexto, variante, conservar) {
   const gripGrid = document.querySelector('.grip-grid');
   const gripOpcion = document.querySelector('.grip-opcion');
   if (!gripGrid || !gripOpcion) return;
 
-  const opciones = obtenerLista(gripTexto);
+  let opciones = obtenerLista(gripTexto);
+
+  if (variante && variante.mxVariantes) {
+    const existentes = opciones.filter(grip => variante.mxVariantes.some(v => v.o.some(o => claveTitulo(o) === claveTitulo(grip))));
+    if (existentes.length) opciones = existentes;
+  }
+
+  const previo = conservar && opciones.includes(gripSeleccionado) ? gripSeleccionado : '';
 
   gripGrid.innerHTML = '';
   gripSeleccionado = '';
@@ -3095,14 +3104,14 @@ function renderizarGrip(gripTexto) {
   }
 
   gripOpcion.classList.remove('oculto');
-  gripSeleccionado = opciones[0];
+  gripSeleccionado = previo || opciones[0];
 
   opciones.forEach((grip, index) => {
     const boton = document.createElement('button');
     boton.type = 'button';
     boton.textContent = grip;
 
-    if (index === 0) {
+    if (grip === gripSeleccionado) {
       boton.classList.add('selected');
     }
 
