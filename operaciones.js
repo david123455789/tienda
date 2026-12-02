@@ -1373,6 +1373,12 @@ function renderizarGaleriaExtra(product) {
   });
 }
 
+function actualizarEtiquetaColor(color) {
+  const etiqueta = colorOptions ? colorOptions.previousElementSibling : null;
+  if (!etiqueta) return;
+  etiqueta.innerHTML = 'Color' + (color ? ' <span class="color-seleccionado">' + color + '</span>' : '');
+}
+
 function renderizarVariantes(product) {
   if (!colorOptions) return;
 
@@ -1392,6 +1398,7 @@ function renderizarVariantes(product) {
         <span>Color Unico</span>
       </button>
     `;
+    actualizarEtiquetaColor('');
 
     renderizarTallas(product.tallas);
     return;
@@ -1399,6 +1406,8 @@ function renderizarVariantes(product) {
 
   varianteActual = variantes.find(variant => Number(variant.stock) > 0) || variantes[0];
   aplicarVariante(varianteActual);
+
+  const preciosIguales = variantes.every(v => Number(v.precio) === Number(variantes[0].precio));
 
   variantes.forEach((variant, index) => {
     const agotado = Number(variant.stock) <= 0;
@@ -1422,7 +1431,7 @@ function renderizarVariantes(product) {
         ${agotado ? '<span class="sold-out-badge">Agotado</span>' : ''}
       </div>
       <span>${variant.color}</span>
-      <small>${dinero(variant.precio)}</small>
+      ${preciosIguales ? '' : `<small>${dinero(variant.precio)}</small>`}
     `;
 
     button.addEventListener('click', () => {
@@ -1441,6 +1450,8 @@ function renderizarVariantes(product) {
 }
 
 function aplicarVariante(variant) {
+  actualizarEtiquetaColor(variant.color);
+
   if (detalleImagen) {
     detalleImagen.src = variant.image_url;
     detalleImagen.alt = variant.color;
