@@ -4381,3 +4381,26 @@ html.cargando-ruta.ruta-producto .carga-producto{display:grid}
 .detalle-opcion > p {
   margin-bottom: 14px;
 }
+
+.pedido-disponibilidad {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-left: 2px solid var(--charcoal);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.pedido-disponibilidad p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--saddle);
+}
+
+.pedido-disponibilidad .pedido-disponibilidad-titulo {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--charcoal);
+}

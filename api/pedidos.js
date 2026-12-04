@@ -3,12 +3,6 @@ const { leerFilas, actualizarCeldas } = require('./_sheetsPedidos');
 const { enviarCorreoEstatus } = require('./_correo');
 const crypto = require('crypto');
 
-/*
- * Lista los pedidos del cliente que inició sesión, leyendo directo tu Sheet
- * "Pedidos" (hojas "Envio" y "Producto"). El estatus que ve el cliente es el
- * que tú pones a mano en la columna "Estatus" de la hoja "Envio".
- */
-
 const ORIGENES_PERMITIDOS = [
   'https://david123455789.github.io',
   'https://tienda-alpha-red.vercel.app',
@@ -29,24 +23,19 @@ function aplicarCors(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 }
 
-// Columnas de la hoja "Envio":
-// A=ID ENVIO B=Nombre C=Correo D=Numero E=Calle F=Numero G=Colonia H=Ciudad I=CP J=Estado K=Estatus
 const COL_ENVIO = {
   id: 0, nombre: 1, correo: 2, telefono: 3, calle: 4, numero: 5,
   colonia: 6, ciudad: 7, cp: 8, estado: 9, estatus: 10,
   devolucion: 11, razon: 12, estatusDev: 13,
-  fecha: 17, cancelada: 18, tipo: 19
+  fecha: 17, cancelada: 18, tipo: 19, origen: 22
 };
 
-// Razones que el cliente puede elegir al pedir un reembolso.
 const RAZONES_REEMBOLSO = [
   'Me equivoqué',
   'Quería otro producto',
   'No me quedó el producto'
 ];
 
-// El estatus de la devolución se escribe a mano en la columna N del Sheet;
-// aquí se normaliza el texto para mostrarlo bonito al cliente.
 function textoEstatusDevolucion(valor) {
   const texto = String(valor || '').trim();
   if (!texto) return '';
@@ -60,7 +49,13 @@ function textoEstatusDevolucion(valor) {
   return texto;
 }
 
-// "Sí", "si", "SI", "sí " → verdadero
+function origenDePedido(valor) {
+  const texto = String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  if (texto.startsWith('esp')) return 'espana';
+  if (texto.startsWith('mex')) return 'mexico';
+  return '';
+}
+
 function esSi(valor) {
   return String(valor || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === 'si';
 }
@@ -105,15 +100,12 @@ async function solicitarReembolso(req, res, usuario) {
     return res.status(409).json({ error: 'Este pedido ya tiene una devolución solicitada.' });
   }
 
-  // Columnas L (Devolucion) y M (Razon) de la fila del pedido.
   const fila = indice + 1;
   await actualizarCeldas(`Envio!L${fila}:M${fila}`, [['Sí', razon]]);
 
   return res.status(200).json({ ok: true });
 }
 
-// Columnas de la hoja "Producto":
-// A=ID Envio B=Nombre producto C=Cantidad D=Talla E=Color F=Grip
 const COL_PRODUCTO = { idEnvio: 0, nombre: 1, cantidad: 2, talla: 3, color: 4, grip: 5 };
 
 function secretoValido(req) {
@@ -215,7 +207,7 @@ module.exports = async function handler(req, res) {
     const correo = (usuario.email || '').trim().toLowerCase();
 
     const misEnvios = filasEnvio
-      .slice(1) // quita el encabezado
+      .slice(1)
       .filter(fila => (fila[COL_ENVIO.correo] || '').trim().toLowerCase() === correo);
 
     const pedidos = misEnvios.map(fila => {
@@ -237,6 +229,7 @@ module.exports = async function handler(req, res) {
         estatus: fila[COL_ENVIO.estatus] || 'Aceptado',
         fecha: fila[COL_ENVIO.fecha] || '',
         cancelada: esSi(fila[COL_ENVIO.cancelada]),
+        origen: origenDePedido(fila[COL_ENVIO.origen]),
         devolucion: String(fila[COL_ENVIO.devolucion] || '').trim() !== '',
         razonDevolucion: fila[COL_ENVIO.razon] || '',
         estatusDevolucion: textoEstatusDevolucion(fila[COL_ENVIO.estatusDev]),
@@ -252,8 +245,6 @@ module.exports = async function handler(req, res) {
       };
     });
 
-    // Los IDs se generan con la fecha por delante, así que ordenarlos al
-    // revés deja primero los pedidos más recientes.
     pedidos.sort((a, b) => (a.idEnvio < b.idEnvio ? 1 : -1));
 
     return res.status(200).json(pedidos);

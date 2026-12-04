@@ -1947,6 +1947,30 @@ function armarBarraEstatus(estatusActual) {
   `;
 }
 
+function armarAvisoDisponibilidad(pedido) {
+  if (pedido.cancelada) return '';
+
+  if (pedido.origen === 'espana') {
+    return `
+      <div class="pedido-disponibilidad">
+        <p class="pedido-disponibilidad-titulo">Pedido bajo solicitud a España</p>
+        <p>Su pedido será solicitado a nuestro proveedor en España. El tiempo estimado de entrega es de 30 a 40 días hábiles, sujeto a los procesos de envío y aduana.</p>
+      </div>
+    `;
+  }
+
+  if (pedido.origen === 'mexico') {
+    return `
+      <div class="pedido-disponibilidad">
+        <p class="pedido-disponibilidad-titulo">Disponibilidad confirmada en México</p>
+        <p>Contamos con disponibilidad de su pedido. El tiempo estimado de entrega es de 10 a 15 días hábiles.</p>
+      </div>
+    `;
+  }
+
+  return '';
+}
+
 function armarBloqueReembolso(pedido) {
   if (pedido.cancelada) return '';
 
@@ -2080,6 +2104,8 @@ async function renderizarPedidos() {
             <p>${producto.nombre}${producto.talla ? ' - Talla ' + producto.talla : ''}${producto.color ? ' - ' + producto.color : ''}${producto.grip ? ' - ' + producto.grip : ''} × ${producto.cantidad}</p>
           `).join('')}
         </div>
+
+        ${armarAvisoDisponibilidad(pedido)}
 
         <p class="pedido-direccion">
           Entrega: ${pedido.direccion.calle} ${pedido.direccion.numero}, ${pedido.direccion.colonia}, ${pedido.direccion.ciudad}, ${pedido.direccion.estado}, CP ${pedido.direccion.cp}
