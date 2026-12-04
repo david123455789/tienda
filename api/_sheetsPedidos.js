@@ -242,7 +242,8 @@ async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, produc
     Number(producto.cantidad || 1),
     producto.talla || '',
     producto.color && producto.color !== 'Único' ? producto.color : '',
-    producto.grip || ''
+    producto.grip || '',
+    producto.belt || ''
   ]);
 
   if (filasProducto.length) {

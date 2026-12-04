@@ -106,7 +106,7 @@ async function solicitarReembolso(req, res, usuario) {
   return res.status(200).json({ ok: true });
 }
 
-const COL_PRODUCTO = { idEnvio: 0, nombre: 1, cantidad: 2, talla: 3, color: 4, grip: 5 };
+const COL_PRODUCTO = { idEnvio: 0, nombre: 1, cantidad: 2, talla: 3, color: 4, grip: 5, belt: 6 };
 
 function secretoValido(req) {
   const esperado = process.env.NOTIFICACION_SECRETO || '';
@@ -143,7 +143,8 @@ async function notificarCambioEstatus(req, res) {
       cantidad: f[COL_PRODUCTO.cantidad] || 1,
       talla: f[COL_PRODUCTO.talla] || '',
       color: f[COL_PRODUCTO.color] || '',
-      grip: f[COL_PRODUCTO.grip] || ''
+      grip: f[COL_PRODUCTO.grip] || '',
+      belt: f[COL_PRODUCTO.belt] || ''
     }));
 
   const enviado = await enviarCorreoEstatus({
@@ -221,7 +222,8 @@ module.exports = async function handler(req, res) {
           cantidad: filaProducto[COL_PRODUCTO.cantidad] || '',
           talla: filaProducto[COL_PRODUCTO.talla] || '',
           color: filaProducto[COL_PRODUCTO.color] || '',
-          grip: filaProducto[COL_PRODUCTO.grip] || ''
+          grip: filaProducto[COL_PRODUCTO.grip] || '',
+          belt: filaProducto[COL_PRODUCTO.belt] || ''
         }));
 
       return {

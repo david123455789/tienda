@@ -582,6 +582,7 @@ function estaActivo(valor) {
 
 let agotadosMax = null;
 let gripSeleccionado = '';
+let hebillaSeleccionada = '';
 
 function claveTitulo(texto) {
   return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -606,8 +607,8 @@ function variantesDeGrip(base, grip) {
   return conGrip.length ? conGrip : base;
 }
 
-function tallasAgotadasEn(base, tallasTexto, grip) {
-  const elegidas = variantesDeGrip(base, grip);
+function tallasAgotadasEn(base, tallasTexto, grip, hebilla) {
+  const elegidas = variantesDeGrip(variantesDeGrip(base, grip), hebilla);
   return String(tallasTexto || '')
     .split(',')
     .map(t => t.trim())
@@ -690,6 +691,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
         stock: primeraVariante ? primeraVariante.stock : Number(producto.stock),
         tallas: primeraVariante ? primeraVariante.tallas : producto.tallas,
         grip: producto.Grip || producto.grip || '',
+        belt: producto.Belt || producto.belt || '',
         image_url: primeraVariante ? primeraVariante.image_url : producto.imagen_url,
         galeria: (producto.fotos_extra || '')
           .split(',')
@@ -1267,6 +1269,7 @@ function crearCardProducto(product, prioridad) {
 function mostrarDetalleProducto(product) {
   productoActual = product;
   gripSeleccionado = '';
+  hebillaSeleccionada = '';
   cantidadProducto = 1;
 
   if (qtyValue) {
@@ -1317,7 +1320,10 @@ function mostrarDetalleProducto(product) {
 
   renderizarVariantes(product);
 
-  if (!(product.variantes || []).length) renderizarGrip(product.grip, null, false);
+  if (!(product.variantes || []).length) {
+    renderizarGrip(product.grip, null, false);
+    renderizarHebilla(product.belt, null, false);
+  }
 
   if (vistaInicio) vistaInicio.classList.add('oculto');
   if (vistaColeccion) vistaColeccion.classList.add('oculto');
@@ -1474,6 +1480,7 @@ function aplicarVariante(variant) {
   }
 
   renderizarGrip(productoActual ? productoActual.grip : '', variant, true);
+  renderizarHebilla(productoActual ? productoActual.belt : '', variant, true);
   renderizarTallas(variant.tallas);
 }
 
@@ -1523,6 +1530,8 @@ function agregarAlCarrito(product) {
   const talla = tallaSeleccionada ? tallaSeleccionada.textContent.trim() : 'Sin talla';
   const grip = document.querySelector('.grip-grid button.selected');
   const gripTexto = grip ? grip.textContent.trim() : '';
+  const hebilla = document.querySelector('.belt-grid button.selected');
+  const hebillaTexto = hebilla ? hebilla.textContent.trim() : '';
 
   const color = varianteActual ? varianteActual.color : 'Único';
   const precio = varianteActual ? Number(varianteActual.precio) : Number(product.price || product.precio);
@@ -1533,7 +1542,8 @@ function agregarAlCarrito(product) {
     item.id === id &&
     item.idVariante === idVariante &&
     item.talla === talla &&
-    item.grip === gripTexto
+    item.grip === gripTexto &&
+    (item.belt || '') === hebillaTexto
   );
 
   if (itemExistente) {
@@ -1546,6 +1556,7 @@ function agregarAlCarrito(product) {
       color,
       talla,
       grip: gripTexto,
+      belt: hebillaTexto,
       precio,
       imagen,
       cantidad: cantidadProducto
@@ -1637,7 +1648,8 @@ function renderizarResumenCheckout() {
     const detalles = [
       item.color,
       item.talla ? 'Talla ' + item.talla : '',
-      item.grip ? 'Grip ' + item.grip : ''
+      item.grip ? 'Grip ' + item.grip : '',
+      item.belt ? 'Hebilla ' + item.belt : ''
     ].filter(Boolean).join(' · ');
 
     return `
@@ -2101,7 +2113,7 @@ async function renderizarPedidos() {
 
         <div class="pedido-productos">
           ${pedido.productos.map(producto => `
-            <p>${producto.nombre}${producto.talla ? ' - Talla ' + producto.talla : ''}${producto.color ? ' - ' + producto.color : ''}${producto.grip ? ' - ' + producto.grip : ''} × ${producto.cantidad}</p>
+            <p>${producto.nombre}${producto.talla ? ' - Talla ' + producto.talla : ''}${producto.color ? ' - ' + producto.color : ''}${producto.grip ? ' - ' + producto.grip : ''}${producto.belt ? ' - Hebilla ' + producto.belt : ''} × ${producto.cantidad}</p>
           `).join('')}
         </div>
 
@@ -2973,7 +2985,8 @@ function renderizarCarrito() {
     const detalles = [
       item.color || 'Color único',
       item.talla ? 'Talla ' + item.talla : '',
-      item.grip ? 'Grip ' + item.grip : ''
+      item.grip ? 'Grip ' + item.grip : '',
+      item.belt ? 'Hebilla ' + item.belt : ''
     ].filter(Boolean).join(' · ');
 
     const tarjeta = document.createElement('article');
@@ -3069,7 +3082,7 @@ function renderizarTallas(tallasTexto, conservar) {
 
   const actual = varianteActual && varianteActual.tallas === tallasTexto ? varianteActual : null;
   const agotadas = actual && actual.mxVariantes
-    ? tallasAgotadasEn(actual.mxVariantes, tallasTexto, gripSeleccionado)
+    ? tallasAgotadasEn(actual.mxVariantes, tallasTexto, gripSeleccionado, hebillaSeleccionada)
     : [];
   const previa = conservar ? tallas.findIndex(t => t === tallaSeleccionada && !agotadas.includes(t)) : -1;
   const primeraLibre = previa >= 0 ? previa : tallas.findIndex(t => !agotadas.includes(t));
@@ -3115,6 +3128,70 @@ function renderizarTallas(tallasTexto, conservar) {
     });
 
     sizeGrid.appendChild(boton);
+  });
+}
+
+function asegurarBloqueHebilla() {
+  let opcion = document.querySelector('.belt-opcion');
+  if (opcion) return opcion;
+
+  const gripOpcion = document.querySelector('.grip-opcion');
+  if (!gripOpcion) return null;
+
+  opcion = document.createElement('div');
+  opcion.className = 'detalle-opcion belt-opcion oculto';
+  opcion.innerHTML = '<p>Hebilla</p><div class="belt-grid"></div>';
+  gripOpcion.after(opcion);
+  return opcion;
+}
+
+function renderizarHebilla(beltTexto, variante, conservar) {
+  const opcion = asegurarBloqueHebilla();
+  if (!opcion) return;
+
+  const grid = opcion.querySelector('.belt-grid');
+  let opciones = obtenerLista(beltTexto);
+
+  if (variante && variante.mxVariantes) {
+    const existentes = opciones.filter(hebilla => variante.mxVariantes.some(v => v.o.some(o => claveTitulo(o) === claveTitulo(hebilla))));
+    if (existentes.length) opciones = existentes;
+  }
+
+  const previa = conservar && opciones.includes(hebillaSeleccionada) ? hebillaSeleccionada : '';
+
+  grid.innerHTML = '';
+  hebillaSeleccionada = '';
+
+  if (opciones.length === 0) {
+    opcion.classList.add('oculto');
+    return;
+  }
+
+  opcion.classList.remove('oculto');
+  hebillaSeleccionada = previa || opciones[0];
+
+  opciones.forEach(hebilla => {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.textContent = hebilla;
+
+    if (hebilla === hebillaSeleccionada) {
+      boton.classList.add('selected');
+    }
+
+    boton.addEventListener('click', () => {
+      hebillaSeleccionada = hebilla;
+
+      grid.querySelectorAll('button').forEach(btn => {
+        btn.classList.remove('selected');
+      });
+
+      boton.classList.add('selected');
+
+      if (varianteActual && varianteActual.tallas) renderizarTallas(varianteActual.tallas, true);
+    });
+
+    grid.appendChild(boton);
   });
 }
 
@@ -3175,6 +3252,7 @@ function conImagen(item, src) {
 function armarProductoParaPagar() {
   const tallaSeleccionada = document.querySelector('.size-grid button.selected');
   const gripSeleccionadoBoton = document.querySelector('.grip-grid button.selected');
+  const hebillaSeleccionadaBoton = document.querySelector('.belt-grid button.selected');
 
   return conImagen({
     nombre: productoActual.name || productoActual.nombre || 'Producto',
@@ -3184,6 +3262,7 @@ function armarProductoParaPagar() {
     cantidad: Math.max(1, Number(cantidadProducto) || 1),
     talla: tallaSeleccionada ? tallaSeleccionada.textContent.trim() : '',
     grip: gripSeleccionadoBoton ? gripSeleccionadoBoton.textContent.trim() : '',
+    belt: hebillaSeleccionadaBoton ? hebillaSeleccionadaBoton.textContent.trim() : '',
     color: varianteActual ? varianteActual.color : 'Único'
   }, (document.getElementById('detalle-imagen') || {}).src);
 }
@@ -3205,7 +3284,8 @@ if (btnFinalizarCompra) {
       cantidad: item.cantidad,
       talla: item.talla && item.talla !== 'Sin talla' ? item.talla : '',
       color: item.color,
-      grip: item.grip || ''
+      grip: item.grip || '',
+      belt: item.belt || ''
     }, item.imagen));
 
     mostrarCheckout(itemsCarrito);

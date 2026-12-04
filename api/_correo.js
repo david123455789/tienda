@@ -17,7 +17,8 @@ function detalleProducto(p) {
   return [
     p.color && p.color !== 'Único' ? p.color : '',
     p.talla ? 'Talla ' + p.talla : '',
-    p.grip ? 'Grip ' + p.grip : ''
+    p.grip ? 'Grip ' + p.grip : '',
+    p.belt ? 'Hebilla ' + p.belt : ''
   ].filter(Boolean).join(' · ');
 }
 

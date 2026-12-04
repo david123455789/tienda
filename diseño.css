@@ -595,14 +595,16 @@ header {
 }
 
 .size-grid,
-.grip-grid {
+.grip-grid,
+.belt-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
 }
 
 .size-grid button,
-.grip-grid button {
+.grip-grid button,
+.belt-grid button {
   min-width: 64px;
   min-height: 56px;
   padding: 8px 18px;
@@ -613,7 +615,8 @@ header {
 }
 
 .size-grid button.selected,
-.grip-grid button.selected {
+.grip-grid button.selected,
+.belt-grid button.selected {
   background: var(--black);
   color: var(--ivory);
   border-color: var(--black);

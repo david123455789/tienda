@@ -140,7 +140,7 @@ function claveTitulo(texto) {
   return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-async function tallaAgotadaEnMaximilian(nombre, color, handle, talla, grip) {
+async function tallaAgotadaEnMaximilian(nombre, color, handle, talla, grip, belt) {
   const lista = await leerMaximilian();
   if (!lista) return false;
 
@@ -156,7 +156,12 @@ async function tallaAgotadaEnMaximilian(nombre, color, handle, talla, grip) {
   const deGrip = claveGrip
     ? variantesColor.filter(v => [v.option1, v.option2, v.option3].some(o => claveTitulo(o) === claveGrip))
     : [];
-  const variantesBase = deGrip.length ? deGrip : variantesColor;
+  const variantesGrip = deGrip.length ? deGrip : variantesColor;
+  const claveBelt = claveTitulo(belt);
+  const deBelt = claveBelt
+    ? variantesGrip.filter(v => [v.option1, v.option2, v.option3].some(o => claveTitulo(o) === claveBelt))
+    : [];
+  const variantesBase = deBelt.length ? deBelt : variantesGrip;
 
   const clave = claveTitulo(talla);
   const coinciden = clave
@@ -239,7 +244,7 @@ async function validarProductos(productosCliente, tipoEntrega) {
       );
     }
 
-    if (await tallaAgotadaEnMaximilian(producto.nombre, colorMax, handleMax, item.talla, item.grip)) {
+    if (await tallaAgotadaEnMaximilian(producto.nombre, colorMax, handleMax, item.talla, item.grip, item.belt)) {
       throw errorCatalogo(
         `"${producto.nombre}"${item.talla ? ' en talla ' + item.talla : ''} se agotó. Quítalo del carrito o elige otra opción.`,
         409
@@ -254,7 +259,8 @@ async function validarProductos(productosCliente, tipoEntrega) {
       precio,
       talla: item.talla || '',
       color: item.color || '',
-      grip: item.grip || ''
+      grip: item.grip || '',
+      belt: item.belt || ''
     });
 
     total += precio * cantidad;
