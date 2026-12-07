@@ -1268,6 +1268,7 @@ function crearCardProducto(product, prioridad) {
 
 function mostrarDetalleProducto(product) {
   productoActual = product;
+  prepararBotonCaballo(product);
   gripSeleccionado = '';
   hebillaSeleccionada = '';
   cantidadProducto = 1;
@@ -3129,6 +3130,53 @@ function renderizarTallas(tallasTexto, conservar) {
 
     sizeGrid.appendChild(boton);
   });
+}
+
+function esMantilla(product) {
+  const texto = [product.nombre, product.name, product.subcategoria].filter(Boolean).join(' ');
+  return /saddle\s*pad|mantilla/i.test(texto);
+}
+
+function cargarVisorCaballo() {
+  if (window.abrirVisorMantilla) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = '/mantilla-caballo.js';
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+}
+
+function prepararBotonCaballo(product) {
+  const anterior = document.getElementById('btn-ver-caballo');
+  if (anterior) anterior.remove();
+
+  if (!btnComprarAhora || !esMantilla(product)) return;
+
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.id = 'btn-ver-caballo';
+  boton.className = 'ver-caballo-btn';
+  boton.textContent = 'Ver en mi caballo';
+
+  boton.addEventListener('click', async () => {
+    try {
+      await cargarVisorCaballo();
+    } catch (error) {
+      return;
+    }
+
+    window.abrirVisorMantilla({
+      nombre: product.name || product.nombre,
+      variantes: product.variantes || [],
+      colorActual: varianteActual ? varianteActual.color : '',
+      imagen: varianteActual ? varianteActual.image_url : product.image_url
+    });
+  });
+
+  btnComprarAhora.after(boton);
 }
 
 function asegurarBloqueHebilla() {
