@@ -4667,3 +4667,4 @@ body.visor-caballo-abierto {
 .visor-caballo-lienzo.visor-caballo-pincel {
   cursor: crosshair;
 }
+.visor-caballo-pincel-bloque button { flex: 1; }

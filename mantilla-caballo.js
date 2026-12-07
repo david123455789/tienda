@@ -231,7 +231,39 @@
     ctx.drawImage(mantilla.lienzo, -ancho / 2, -alto / 2, ancho, alto);
     ctx.restore();
 
-    if (estado.capaSilla) ctx.drawImage(estado.capaSilla, 0, 0);
+    const puntos = estado.puntosSilla;
+    if (puntos.length >= 3) {
+      ctx.save();
+      ctx.beginPath();
+      puntos.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(foto, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+
+    if (!conMarca && estado.modoSilla && puntos.length) {
+      ctx.save();
+      ctx.lineWidth = Math.max(2, canvas.width * 0.003);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      puntos.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      if (puntos.length >= 3) ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const radio = Math.max(5, canvas.width * 0.008);
+      puntos.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radio, 0, Math.PI * 2);
+        ctx.fillStyle = '#c9a24d';
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
 
     if (conMarca) {
       const tamano = Math.max(14, Math.round(canvas.width * 0.02));
@@ -260,37 +292,14 @@
     giro.value = Math.round(estado.giro);
   }
 
-  function reiniciarCapaSilla() {
-    const capa = document.createElement('canvas');
-    capa.width = estado.canvas.width;
-    capa.height = estado.canvas.height;
-    estado.capaSilla = capa;
-  }
-
-  function pintarSilla(desde, hasta) {
-    if (!estado.capaSilla || !estado.foto) return;
-    const ctx = estado.capaSilla.getContext('2d');
-    const radio = (Number(raiz.querySelector('[data-control="pincel"]').value) / 100) * estado.canvas.width;
-    const pasos = Math.max(1, Math.ceil(Math.hypot(hasta.x - desde.x, hasta.y - desde.y) / Math.max(1, radio / 3)));
-
-    for (let i = 0; i <= pasos; i++) {
-      const x = desde.x + ((hasta.x - desde.x) * i) / pasos;
-      const y = desde.y + ((hasta.y - desde.y) * i) / pasos;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, radio, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(estado.foto, 0, 0, estado.canvas.width, estado.canvas.height);
-      ctx.restore();
-    }
-    pedirDibujo();
-  }
-
   function cambiarModo(modo) {
-    estado.modoPincel = modo === 'pincel';
+    estado.modoSilla = modo === 'silla';
     raiz.querySelectorAll('[data-modo]').forEach(b => b.classList.toggle('activo', b.dataset.modo === modo));
-    raiz.querySelector('[data-bloque-pincel]').classList.toggle('oculto', !estado.modoPincel);
-    estado.canvas.classList.toggle('visor-caballo-pincel', estado.modoPincel);
+    raiz.querySelector('[data-bloque-silla]').classList.toggle('oculto', !estado.modoSilla);
+    raiz.querySelector('[data-ayuda-mover]').classList.toggle('oculto', estado.modoSilla);
+    raiz.querySelector('[data-ayuda-silla]').classList.toggle('oculto', !estado.modoSilla);
+    estado.canvas.classList.toggle('visor-caballo-pincel', estado.modoSilla);
+    pedirDibujo();
   }
 
   function colocarInicio() {
@@ -321,9 +330,9 @@
     canvas.addEventListener('pointerdown', evento => {
       canvas.setPointerCapture(evento.pointerId);
       punteros.set(evento.pointerId, aCanvas(evento));
-      if (estado.modoPincel) {
-        const punto = aCanvas(evento);
-        pintarSilla(punto, punto);
+      if (estado.modoSilla) {
+        estado.puntosSilla.push(aCanvas(evento));
+        pedirDibujo();
         return;
       }
       if (punteros.size === 2) {
@@ -339,10 +348,7 @@
       const actual = aCanvas(evento);
       punteros.set(evento.pointerId, actual);
 
-      if (estado.modoPincel) {
-        pintarSilla(anterior, actual);
-        return;
-      }
+      if (estado.modoSilla) return;
 
       if (punteros.size === 1) {
         estado.x += actual.x - anterior.x;
@@ -419,7 +425,7 @@
     estado.canvas.height = Math.max(1, Math.round(foto.naturalHeight * factor));
     estado.foto = foto;
 
-    reiniciarCapaSilla();
+    estado.puntosSilla = [];
     cambiarModo('mover');
     mostrarPaso(2);
     colocarInicio();
@@ -509,12 +515,13 @@
           <canvas class="visor-caballo-lienzo" width="800" height="600"></canvas>
           <div class="visor-caballo-modos">
             <button type="button" data-modo="mover" class="activo">Mover mantilla</button>
-            <button type="button" data-modo="pincel">Mostrar la silla</button>
+            <button type="button" data-modo="silla">Marcar la silla</button>
           </div>
-          <p class="visor-caballo-ayuda">Arrastra la mantilla para acomodarla. En celular, pellizca con dos dedos para cambiar el tamaño y girarla. Con "Mostrar la silla" pasa el dedo sobre la silla para dejarla por encima de la mantilla.</p>
-          <div class="visor-caballo-pincel-bloque oculto" data-bloque-pincel>
-            <label>Grosor del pincel <input type="range" min="1" max="8" value="3" data-control="pincel"></label>
-            <button type="button" data-borrar-pincel>Deshacer pincel</button>
+          <p class="visor-caballo-ayuda" data-ayuda-mover>Arrastra la mantilla para acomodarla. En celular, pellizca con dos dedos para cambiar el tamaño y girarla.</p>
+          <p class="visor-caballo-ayuda oculto" data-ayuda-silla>Toca uno por uno los puntos alrededor de la silla, siguiendo su orilla. Con tres puntos la silla ya queda encima de la mantilla. Usa más puntos para afinar.</p>
+          <div class="visor-caballo-pincel-bloque oculto" data-bloque-silla>
+            <button type="button" data-quitar-punto>Quitar último punto</button>
+            <button type="button" data-borrar-silla>Borrar contorno</button>
           </div>
 
           <div class="visor-caballo-colores-bloque">
@@ -555,8 +562,8 @@
       giro: 0,
       volteada: false,
       pendiente: false,
-      capaSilla: null,
-      modoPincel: false
+      puntosSilla: [],
+      modoSilla: false
     };
 
     raiz.querySelectorAll('[data-cerrar]').forEach(el => el.addEventListener('click', cerrar));
@@ -577,8 +584,12 @@
       pedirDibujo();
     });
     raiz.querySelectorAll('[data-modo]').forEach(b => b.addEventListener('click', () => cambiarModo(b.dataset.modo)));
-    raiz.querySelector('[data-borrar-pincel]').addEventListener('click', () => {
-      reiniciarCapaSilla();
+    raiz.querySelector('[data-quitar-punto]').addEventListener('click', () => {
+      estado.puntosSilla.pop();
+      pedirDibujo();
+    });
+    raiz.querySelector('[data-borrar-silla]').addEventListener('click', () => {
+      estado.puntosSilla = [];
       pedirDibujo();
     });
     raiz.querySelector('[data-voltear]').addEventListener('click', () => {
