@@ -3923,6 +3923,12 @@ html.cargando-ruta.ruta-producto .carga-producto{display:grid}
 }
 
 @media (min-width: 701px) {
+  .hero-nacional {
+    max-width: 1280px;
+    margin: 28px auto 0;
+    background: transparent;
+  }
+
   .hero-nacional img {
     aspect-ratio: 16 / 9;
     object-fit: cover;
