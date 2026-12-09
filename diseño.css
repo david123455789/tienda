@@ -566,7 +566,7 @@ header {
   width: 100%;
   height: 96px;
   object-fit: contain;
-  object-position: center 36%;
+  object-position: center;
   padding: 0;
   background: transparent;
   display: block;
@@ -3912,7 +3912,7 @@ html.cargando-ruta.ruta-producto .carga-producto{display:grid}
 }
 
 .hero-nacional {
-  background: #090909;
+  background: #e9dccd;
   line-height: 0;
 }
 
@@ -3924,7 +3924,7 @@ html.cargando-ruta.ruta-producto .carga-producto{display:grid}
 
 @media (min-width: 701px) {
   .hero-nacional img {
-    aspect-ratio: 2.1 / 1;
+    aspect-ratio: 16 / 9;
     object-fit: cover;
     object-position: center 36%;
   }
