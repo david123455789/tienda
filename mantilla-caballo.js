@@ -3,6 +3,20 @@
   let estado = null;
   let raiz = null;
 
+  const CABALLOS = [
+    { id: 'castano', nombre: 'Castaño', x: 486, y: 179, quad: [[535.3, 184.1], [746.4, 226.3], [746.4, 365.3], [489.9, 365.3]] },
+    { id: 'alazan', nombre: 'Alazán', x: 473, y: 175, quad: [[525.3, 179.9], [737.4, 228.3], [737.4, 366.4], [476.9, 366.4]] },
+    { id: 'tordillo', nombre: 'Tordillo', x: 465, y: 174, quad: [[525.3, 178.9], [740.5, 235.6], [740.5, 363.3], [468.6, 363.3]] },
+    { id: 'negro', nombre: 'Negro', x: 471, y: 163, quad: [[529.1, 167.7], [754.7, 228.5], [754.7, 362.4], [474.5, 362.4]] },
+    { id: 'palomillo', nombre: 'Palomillo', x: 477, y: 175, quad: [[527.1, 179.8], [751.6, 235.5], [751.6, 369.4], [480.7, 369.4]] },
+    { id: 'pinto', nombre: 'Pinto', x: 474, y: 175, quad: [[525.1, 179.9], [745.6, 228.3], [745.6, 369.4], [477.8, 369.4]] }
+  ].map(c => ({
+    ...c,
+    foto: `/imagenes/caballos/${c.id}.webp`,
+    capa: `/imagenes/caballos/${c.id}-capa.png`,
+    mini: `/imagenes/caballos/${c.id}-mini.webp`
+  }));
+
   function cargarImagen(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -198,10 +212,112 @@
     return { lienzo: recorte, multiplicar: false };
   }
 
+  function colorPromedio(lienzo) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 24;
+      const x = c.getContext('2d');
+      x.drawImage(lienzo, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 200) {
+          r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+        }
+      }
+      return n ? `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})` : '#777';
+    } catch (error) {
+      return '#777';
+    }
+  }
+
+  function triangulo(ctx, img, s, d) {
+    const cx = (d[0][0] + d[1][0] + d[2][0]) / 3;
+    const cy = (d[0][1] + d[1][1] + d[2][1]) / 3;
+    const empujar = p => {
+      const vx = p[0] - cx, vy = p[1] - cy, l = Math.hypot(vx, vy) || 1;
+      return [p[0] + (vx / l) * 0.7, p[1] + (vy / l) * 0.7];
+    };
+    const e = d.map(empujar);
+    const det = (s[1][0] - s[0][0]) * (s[2][1] - s[0][1]) - (s[2][0] - s[0][0]) * (s[1][1] - s[0][1]);
+    if (!det) return;
+    const a = ((d[1][0] - d[0][0]) * (s[2][1] - s[0][1]) - (d[2][0] - d[0][0]) * (s[1][1] - s[0][1])) / det;
+    const c = ((d[2][0] - d[0][0]) * (s[1][0] - s[0][0]) - (d[1][0] - d[0][0]) * (s[2][0] - s[0][0])) / -det;
+    const b = ((d[1][1] - d[0][1]) * (s[2][1] - s[0][1]) - (d[2][1] - d[0][1]) * (s[1][1] - s[0][1])) / det;
+    const dd = ((d[2][1] - d[0][1]) * (s[1][0] - s[0][0]) - (d[1][1] - d[0][1]) * (s[2][0] - s[0][0])) / -det;
+    const tx = d[0][0] - a * s[0][0] - c * s[0][1];
+    const ty = d[0][1] - b * s[0][0] - dd * s[0][1];
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(e[0][0], e[0][1]);
+    ctx.lineTo(e[1][0], e[1][1]);
+    ctx.lineTo(e[2][0], e[2][1]);
+    ctx.closePath();
+    ctx.clip();
+    ctx.setTransform(a, b, c, dd, tx, ty);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+
+  function dibujarCuadrilatero(ctx, img, q, n) {
+    const w = img.width, h = img.height;
+    const punto = (u, v) => [
+      (1 - v) * ((1 - u) * q[0][0] + u * q[1][0]) + v * ((1 - u) * q[3][0] + u * q[2][0]),
+      (1 - v) * ((1 - u) * q[0][1] + u * q[1][1]) + v * ((1 - u) * q[3][1] + u * q[2][1])
+    ];
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const u0 = i / n, u1 = (i + 1) / n, v0 = j / n, v1 = (j + 1) / n;
+        const d00 = punto(u0, v0), d10 = punto(u1, v0), d01 = punto(u0, v1), d11 = punto(u1, v1);
+        const s00 = [u0 * w, v0 * h], s10 = [u1 * w, v0 * h], s01 = [u0 * w, v1 * h], s11 = [u1 * w, v1 * h];
+        triangulo(ctx, img, [s00, s10, s01], [d00, d10, d01]);
+        triangulo(ctx, img, [s10, s11, s01], [d10, d11, d01]);
+      }
+    }
+  }
+
+  function componerCaballo(ctx) {
+    const c = estado.preset, m = estado.mantilla, capa = estado.capa;
+    if (!c || !m || !capa) return;
+    if (!estado.tmp || estado.tmp.width !== capa.width || estado.tmp.height !== capa.height) {
+      estado.tmp = document.createElement('canvas');
+      estado.tmp.width = capa.width;
+      estado.tmp.height = capa.height;
+    }
+    const t = estado.tmp.getContext('2d');
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    t.globalCompositeOperation = 'source-over';
+    t.clearRect(0, 0, capa.width, capa.height);
+    t.save();
+    t.translate(-c.x, -c.y);
+    t.fillStyle = m.promedio;
+    t.fillRect(c.x, c.y, capa.width, capa.height);
+    dibujarCuadrilatero(t, m.lienzo, c.quad, 14);
+    t.restore();
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    t.globalCompositeOperation = 'multiply';
+    t.drawImage(capa, 0, 0);
+    t.globalCompositeOperation = 'destination-in';
+    t.drawImage(capa, 0, 0);
+    t.globalCompositeOperation = 'source-over';
+    ctx.drawImage(estado.tmp, c.x, c.y);
+  }
+
+  function marcaAgua(ctx, canvas) {
+    const tamano = Math.max(14, Math.round(canvas.width * 0.02));
+    ctx.font = `${tamano}px Georgia, serif`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 4;
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`${estado.nombre} · inequestrian.com.mx`, tamano, canvas.height - tamano * 0.8);
+  }
+
   async function obtenerMantilla(src) {
     if (recortes.has(src)) return recortes.get(src);
     const img = await cargarImagen(src);
     const resultado = recortarFondo(img);
+    resultado.promedio = colorPromedio(resultado.lienzo);
     recortes.set(src, resultado);
     return resultado;
   }
@@ -213,6 +329,12 @@
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(foto, 0, 0, canvas.width, canvas.height);
+
+    if (estado.preset) {
+      componerCaballo(ctx);
+      if (conMarca) marcaAgua(ctx, canvas);
+      return;
+    }
 
     const ancho = estado.ancho;
     const alto = ancho * (mantilla.lienzo.height / mantilla.lienzo.width);
@@ -265,15 +387,7 @@
       ctx.restore();
     }
 
-    if (conMarca) {
-      const tamano = Math.max(14, Math.round(canvas.width * 0.02));
-      ctx.font = `${tamano}px Georgia, serif`;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = 4;
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(`${estado.nombre} · inequestrian.com.mx`, tamano, canvas.height - tamano * 0.8);
-    }
+    if (conMarca) marcaAgua(ctx, canvas);
   }
 
   function pedirDibujo() {
@@ -424,11 +538,48 @@
     estado.canvas.width = Math.max(1, Math.round(foto.naturalWidth * factor));
     estado.canvas.height = Math.max(1, Math.round(foto.naturalHeight * factor));
     estado.foto = foto;
+    estado.preset = null;
+    estado.capa = null;
+    raiz.classList.remove('visor-preset');
 
     estado.puntosSilla = [];
     cambiarModo('mover');
     mostrarPaso(2);
     colocarInicio();
+  }
+
+  async function usarCaballo(caballo) {
+    let foto, capa;
+    try {
+      [foto, capa] = await Promise.all([cargarImagen(caballo.foto), cargarImagen(caballo.capa)]);
+    } catch (error) {
+      raiz.querySelector('[data-mensaje]').textContent = 'No pudimos cargar ese caballo. Intenta de nuevo.';
+      return;
+    }
+    if (!raiz) return;
+    estado.canvas.width = foto.naturalWidth;
+    estado.canvas.height = foto.naturalHeight;
+    estado.foto = foto;
+    estado.capa = capa;
+    estado.preset = caballo;
+    estado.puntosSilla = [];
+    estado.modoSilla = false;
+    raiz.classList.add('visor-preset');
+    raiz.querySelectorAll('[data-caballo]').forEach(b => b.classList.toggle('selected', b.dataset.caballo === caballo.id));
+    mostrarPaso(2);
+    pedirDibujo();
+  }
+
+  function llenarCaballos(contenedor) {
+    CABALLOS.forEach(caballo => {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'visor-caballo-caballo';
+      boton.dataset.caballo = caballo.id;
+      boton.innerHTML = `<img src="${caballo.mini}" alt="" loading="lazy"><span>${caballo.nombre}</span>`;
+      boton.addEventListener('click', () => usarCaballo(caballo));
+      contenedor.appendChild(boton);
+    });
   }
 
   async function elegirColor(opcion, boton) {
@@ -501,25 +652,27 @@
         <h2>Ver en mi caballo</h2>
 
         <div data-paso="1">
-          <p class="visor-caballo-texto">Sube una foto de tu caballo <strong>de lado</strong>, de perfil y completo, para ver cómo se vería esta mantilla.</p>
+          <p class="visor-caballo-texto">Elige el color de caballo que más se parezca al tuyo para ver cómo se vería esta mantilla.</p>
+          <div class="visor-caballo-caballos" data-lista-caballos></div>
+          <p class="visor-caballo-texto visor-caballo-o">¿Prefieres ver tu propio caballo? Sube una foto <strong>de lado</strong>, de perfil y completo.</p>
           <ul class="visor-caballo-consejos">
             <li>Que el caballo esté parado y se vea el costado completo.</li>
-            <li>Con buena luz y sin objetos que tapen el lomo.</li>
             <li>Tu foto no se sube a ningún servidor: se queda en tu dispositivo.</li>
           </ul>
-          <button type="button" class="add-cart-btn" data-subir>Subir foto de mi caballo</button>
+          <button type="button" class="visor-caballo-subir" data-subir>Subir foto de mi caballo</button>
           <p class="visor-caballo-error" data-mensaje></p>
         </div>
 
         <div data-paso="2" class="oculto">
           <canvas class="visor-caballo-lienzo" width="800" height="600"></canvas>
-          <div class="visor-caballo-modos">
+          <div class="visor-caballo-caballos solo-preset" data-lista-caballos-2></div>
+          <div class="visor-caballo-modos solo-manual">
             <button type="button" data-modo="mover" class="activo">Mover mantilla</button>
             <button type="button" data-modo="silla">Marcar la silla</button>
           </div>
-          <p class="visor-caballo-ayuda" data-ayuda-mover>Arrastra la mantilla para acomodarla. En celular, pellizca con dos dedos para cambiar el tamaño y girarla.</p>
-          <p class="visor-caballo-ayuda oculto" data-ayuda-silla>Toca uno por uno los puntos alrededor de la silla, siguiendo su orilla. Con tres puntos la silla ya queda encima de la mantilla. Usa más puntos para afinar.</p>
-          <div class="visor-caballo-pincel-bloque oculto" data-bloque-silla>
+          <p class="visor-caballo-ayuda solo-manual" data-ayuda-mover>Arrastra la mantilla para acomodarla. En celular, pellizca con dos dedos para cambiar el tamaño y girarla.</p>
+          <p class="visor-caballo-ayuda solo-manual oculto" data-ayuda-silla>Toca uno por uno los puntos alrededor de la silla, siguiendo su orilla. Con tres puntos la silla ya queda encima de la mantilla. Usa más puntos para afinar.</p>
+          <div class="visor-caballo-pincel-bloque solo-manual oculto" data-bloque-silla>
             <button type="button" data-quitar-punto>Quitar último punto</button>
             <button type="button" data-borrar-silla>Borrar contorno</button>
           </div>
@@ -529,15 +682,15 @@
             <div class="visor-caballo-colores"></div>
           </div>
 
-          <div class="visor-caballo-controles">
+          <div class="visor-caballo-controles solo-manual">
             <label>Tamaño <input type="range" min="8" max="90" value="30" data-control="tamano"></label>
             <label>Giro <input type="range" min="-60" max="60" value="0" data-control="giro"></label>
           </div>
 
           <div class="visor-caballo-acciones">
-            <button type="button" data-voltear>Voltear</button>
-            <button type="button" data-centrar>Centrar</button>
-            <button type="button" data-subir>Cambiar foto</button>
+            <button type="button" class="solo-manual" data-voltear>Voltear</button>
+            <button type="button" class="solo-manual" data-centrar>Centrar</button>
+            <button type="button" data-subir>Subir mi foto</button>
             <button type="button" data-descargar>Descargar</button>
             <button type="button" data-compartir>Compartir</button>
           </div>
@@ -563,8 +716,14 @@
       volteada: false,
       pendiente: false,
       puntosSilla: [],
-      modoSilla: false
+      modoSilla: false,
+      preset: null,
+      capa: null,
+      tmp: null
     };
+
+    llenarCaballos(raiz.querySelector('[data-lista-caballos]'));
+    llenarCaballos(raiz.querySelector('[data-lista-caballos-2]'));
 
     raiz.querySelectorAll('[data-cerrar]').forEach(el => el.addEventListener('click', cerrar));
 

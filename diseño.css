@@ -4674,3 +4674,70 @@ body.visor-caballo-abierto {
   cursor: crosshair;
 }
 .visor-caballo-pincel-bloque button { flex: 1; }
+
+.visor-caballo-caballos {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin: 14px 0 6px;
+}
+
+.visor-caballo-caballo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 1px solid rgba(30, 30, 30, 0.18);
+  background: transparent;
+  cursor: pointer;
+  text-align: center;
+}
+
+.visor-caballo-caballo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.visor-caballo-caballo span {
+  padding: 0 2px 6px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.visor-caballo-caballo.selected {
+  border-color: var(--charcoal);
+  box-shadow: 0 0 0 1px var(--charcoal);
+}
+
+.visor-caballo-o {
+  margin-top: 22px;
+}
+
+.visor-caballo-subir {
+  min-height: 46px;
+  padding: 10px 22px;
+  border: 1px solid var(--charcoal);
+  background: transparent;
+  color: var(--charcoal);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.visor-preset .solo-manual {
+  display: none !important;
+}
+
+.visor-caballo:not(.visor-preset) .solo-preset {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .visor-caballo-caballos {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
