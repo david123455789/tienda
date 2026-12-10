@@ -212,6 +212,69 @@
     return { lienzo: recorte, multiplicar: false };
   }
 
+  function realzar(lienzo) {
+    try {
+      const ctx = lienzo.getContext('2d');
+      const imagen = ctx.getImageData(0, 0, lienzo.width, lienzo.height);
+      const d = imagen.data;
+      let suma = 0, suma2 = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) continue;
+        const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        suma += l; suma2 += l * l; n++;
+      }
+      if (!n) return;
+      const media = suma / n;
+      const desv = Math.sqrt(Math.max(1, suma2 / n - media * media));
+      if (media > 150) return;
+      const k = Math.min(1.8, Math.max(1, 26 / desv));
+      const objetivo = Math.max(media, 70);
+      const ancho = lienzo.width, alto = lienzo.height;
+      const luz = new Float32Array(ancho * alto);
+      for (let p = 0, i = 0; p < luz.length; p++, i += 4) {
+        luz[p] = d[i + 3] < 200 ? media : 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      }
+      const radio = 3;
+      const horizontal = new Float32Array(luz.length);
+      for (let y = 0; y < alto; y++) {
+        for (let x = 0; x < ancho; x++) {
+          let acc = 0, cuenta = 0;
+          for (let dx = -radio; dx <= radio; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= ancho) continue;
+            acc += luz[y * ancho + xx]; cuenta++;
+          }
+          horizontal[y * ancho + x] = acc / cuenta;
+        }
+      }
+      const suave = new Float32Array(luz.length);
+      for (let y = 0; y < alto; y++) {
+        for (let x = 0; x < ancho; x++) {
+          let acc = 0, cuenta = 0;
+          for (let dy = -radio; dy <= radio; dy++) {
+            const yy = y + dy;
+            if (yy < 0 || yy >= alto) continue;
+            acc += horizontal[yy * ancho + x]; cuenta++;
+          }
+          suave[y * ancho + x] = acc / cuenta;
+        }
+      }
+      const ganancia = media < 110 ? 1.3 : 0.8;
+      const corte = v => (v < 0 ? 0 : v > 255 ? 255 : v);
+      for (let p = 0, i = 0; p < luz.length; p++, i += 4) {
+        if (d[i + 3] < 200) continue;
+        const l = luz[p];
+        const delta = (objetivo - media) + (l - media) * (k - 1) + (l - suave[p]) * ganancia;
+        d[i] = corte(d[i] + delta);
+        d[i + 1] = corte(d[i + 1] + delta);
+        d[i + 2] = corte(d[i + 2] + delta);
+      }
+      ctx.putImageData(imagen, 0, 0);
+    } catch (error) {
+      return;
+    }
+  }
+
   function colorPromedio(lienzo) {
     try {
       const c = document.createElement('canvas');
@@ -254,7 +317,7 @@
     ctx.lineTo(e[2][0], e[2][1]);
     ctx.closePath();
     ctx.clip();
-    ctx.setTransform(a, b, c, dd, tx, ty);
+    ctx.transform(a, b, c, dd, tx, ty);
     ctx.drawImage(img, 0, 0);
     ctx.restore();
   }
@@ -317,6 +380,7 @@
     if (recortes.has(src)) return recortes.get(src);
     const img = await cargarImagen(src);
     const resultado = recortarFondo(img);
+    if (!resultado.multiplicar) realzar(resultado.lienzo);
     resultado.promedio = colorPromedio(resultado.lienzo);
     recortes.set(src, resultado);
     return resultado;
