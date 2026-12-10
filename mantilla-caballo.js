@@ -4,12 +4,12 @@
   let raiz = null;
 
   const CABALLOS = [
-    { id: 'castano', nombre: 'Castaño', x: 485, y: 178, quad: [[535.3, 184.1], [746.4, 226.3], [746.4, 365.3], [489.9, 365.3]] },
-    { id: 'alazan', nombre: 'Alazán', x: 472, y: 174, quad: [[525.3, 179.9], [737.4, 228.3], [737.4, 366.4], [476.9, 366.4]] },
-    { id: 'tordillo', nombre: 'Tordillo', x: 464, y: 173, quad: [[525.3, 178.9], [740.5, 235.6], [740.5, 363.3], [468.6, 363.3]] },
-    { id: 'negro', nombre: 'Negro', x: 470, y: 162, quad: [[529.1, 167.7], [754.7, 228.5], [754.7, 362.4], [474.5, 362.4]] },
-    { id: 'palomillo', nombre: 'Palomillo', x: 476, y: 174, quad: [[527.1, 179.8], [751.6, 235.5], [751.6, 369.4], [480.7, 369.4]] },
-    { id: 'pinto', nombre: 'Pinto', x: 473, y: 174, quad: [[525.1, 179.9], [745.6, 228.3], [745.6, 369.4], [477.8, 369.4]] }
+    { id: 'castano', nombre: 'Castaño', x: 487, y: 181, quad: [[535.3, 184.1], [746.4, 226.3], [746.4, 365.3], [489.9, 365.3]] },
+    { id: 'alazan', nombre: 'Alazán', x: 474, y: 176, quad: [[525.3, 179.9], [737.4, 228.3], [737.4, 366.4], [476.9, 366.4]] },
+    { id: 'tordillo', nombre: 'Tordillo', x: 466, y: 172, quad: [[525.3, 178.9], [740.5, 235.6], [740.5, 363.3], [468.6, 363.3]] },
+    { id: 'negro', nombre: 'Negro', x: 471, y: 163, quad: [[529.1, 167.7], [754.7, 228.5], [754.7, 362.4], [474.5, 362.4]] },
+    { id: 'palomillo', nombre: 'Palomillo', x: 476, y: 176, quad: [[527.1, 179.8], [751.6, 235.5], [751.6, 369.4], [480.7, 369.4]] },
+    { id: 'pinto', nombre: 'Pinto', x: 475, y: 177, quad: [[525.1, 179.9], [745.6, 228.3], [745.6, 369.4], [477.8, 369.4]] }
   ].map(c => ({
     ...c,
     foto: `/imagenes/caballos/${c.id}.webp`,
@@ -259,7 +259,7 @@
           suave[y * ancho + x] = acc / cuenta;
         }
       }
-      const ganancia = media < 110 ? 2.1 : claro ? 2.2 : 1.5;
+      const ganancia = media < 110 ? 1.6 : claro ? 1.2 : 1.2;
       const corte = v => (v < 0 ? 0 : v > 255 ? 255 : v);
       for (let p = 0, i = 0; p < luz.length; p++, i += 4) {
         if (d[i + 3] < 200) continue;
