@@ -234,7 +234,7 @@
       for (let p = 0, i = 0; p < luz.length; p++, i += 4) {
         luz[p] = d[i + 3] < 200 ? media : 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
       }
-      const radio = 3;
+      const radio = 2;
       const horizontal = new Float32Array(luz.length);
       for (let y = 0; y < alto; y++) {
         for (let x = 0; x < ancho; x++) {
@@ -259,7 +259,7 @@
           suave[y * ancho + x] = acc / cuenta;
         }
       }
-      const ganancia = media < 110 ? 1.6 : claro ? 1.2 : 1.2;
+      const ganancia = media < 110 ? 2.4 : claro ? 1.6 : 1.8;
       const corte = v => (v < 0 ? 0 : v > 255 ? 255 : v);
       for (let p = 0, i = 0; p < luz.length; p++, i += 4) {
         if (d[i + 3] < 200) continue;
@@ -339,6 +339,23 @@
     }
   }
 
+  function escalarMantilla(m, c) {
+    if (!m.escalas) m.escalas = {};
+    if (m.escalas[c.id]) return m.escalas[c.id];
+    const q = c.quad;
+    const largo = (a, b) => Math.hypot(q[b][0] - q[a][0], q[b][1] - q[a][1]);
+    const e = document.createElement('canvas');
+    e.width = Math.max(16, Math.round((largo(0, 1) + largo(3, 2)) / 2));
+    e.height = Math.max(16, Math.round((largo(0, 3) + largo(1, 2)) / 2));
+    const x = e.getContext('2d');
+    x.imageSmoothingEnabled = true;
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(m.lienzo, 0, 0, e.width, e.height);
+    if (!m.multiplicar) realzar(e);
+    m.escalas[c.id] = e;
+    return e;
+  }
+
   function componerCaballo(ctx) {
     const c = estado.preset, m = estado.mantilla, capa = estado.capa;
     if (!c || !m || !capa) return;
@@ -355,7 +372,7 @@
     t.translate(-c.x, -c.y);
     t.fillStyle = m.promedio;
     t.fillRect(c.x, c.y, capa.width, capa.height);
-    dibujarCuadrilatero(t, m.lienzo, c.quad, 14);
+    dibujarCuadrilatero(t, escalarMantilla(m, c), c.quad, 14);
     t.restore();
     t.setTransform(1, 0, 0, 1, 0, 0);
     t.globalCompositeOperation = 'multiply';
@@ -380,7 +397,6 @@
     if (recortes.has(src)) return recortes.get(src);
     const img = await cargarImagen(src);
     const resultado = recortarFondo(img);
-    if (!resultado.multiplicar) realzar(resultado.lienzo);
     resultado.promedio = colorPromedio(resultado.lienzo);
     recortes.set(src, resultado);
     return resultado;
