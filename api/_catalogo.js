@@ -231,6 +231,7 @@ async function validarProductos(productosCliente, tipoEntrega) {
       colorMax = variante.color || '';
     } else {
       precio = numero(producto.precio);
+      handleMax = producto.handle_maximilian || '';
     }
 
     if (!(precio > 0)) {

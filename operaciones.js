@@ -673,6 +673,10 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
 
       const primeraVariante = variantes[0];
 
+      const dispProducto = primeraVariante
+        ? null
+        : disponibilidadMaximilian(producto.nombre, '', producto.handle_maximilian);
+
       return {
         id: Number(producto.id),
         nombre: producto.nombre,
@@ -688,7 +692,8 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
           .filter(Boolean),
         precio: primeraVariante ? primeraVariante.precio : Number(producto.precio),
         price: primeraVariante ? primeraVariante.precio : Number(producto.precio),
-        stock: primeraVariante ? primeraVariante.stock : Number(producto.stock),
+        stock: primeraVariante ? primeraVariante.stock : (dispProducto && dispProducto.sinStock ? 0 : Number(producto.stock)),
+        mxVariantes: dispProducto ? dispProducto.base : null,
         tallas: primeraVariante ? primeraVariante.tallas : producto.tallas,
         grip: producto.Grip || producto.grip || '',
         belt: producto.Belt || producto.belt || '',
@@ -1322,8 +1327,9 @@ function mostrarDetalleProducto(product) {
   renderizarVariantes(product);
 
   if (!(product.variantes || []).length) {
-    renderizarGrip(product.grip, null, false);
-    renderizarHebilla(product.belt, null, false);
+    const sinVariantes = !(product.variantes || []).length;
+    renderizarGrip(product.grip, sinVariantes ? product : null, false);
+    renderizarHebilla(product.belt, sinVariantes ? product : null, false);
   }
 
   if (vistaInicio) vistaInicio.classList.add('oculto');
@@ -3081,7 +3087,10 @@ function renderizarTallas(tallasTexto, conservar) {
     return;
   }
 
-  const actual = varianteActual && varianteActual.tallas === tallasTexto ? varianteActual : null;
+  const sinVariantes = productoActual && !(productoActual.variantes || []).length && productoActual.tallas === tallasTexto;
+  const actual = varianteActual && varianteActual.tallas === tallasTexto
+    ? varianteActual
+    : (sinVariantes ? productoActual : null);
   const agotadas = actual && actual.mxVariantes
     ? tallasAgotadasEn(actual.mxVariantes, tallasTexto, gripSeleccionado, hebillaSeleccionada)
     : [];
@@ -3236,7 +3245,8 @@ function renderizarHebilla(beltTexto, variante, conservar) {
 
       boton.classList.add('selected');
 
-      if (varianteActual && varianteActual.tallas) renderizarTallas(varianteActual.tallas, true);
+      const fuenteTallas = varianteActual || (productoActual && !(productoActual.variantes || []).length ? productoActual : null);
+      if (fuenteTallas && fuenteTallas.tallas) renderizarTallas(fuenteTallas.tallas, true);
     });
 
     grid.appendChild(boton);
