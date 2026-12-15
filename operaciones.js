@@ -822,7 +822,7 @@ function prepararRutaInicial() {
 
   const esPropio = String(destino.categoria).toLowerCase() === 'propio';
 
-  if (tituloCatalogo) tituloCatalogo.textContent = destino.subcategoria || destino.categoria;
+  if (tituloCatalogo) tituloCatalogo.textContent = destino.subcategoria ? etiquetaMenuColeccion(destino.categoria, destino.subcategoria) : destino.categoria;
   if (descripcionCatalogo) {
     const marca = marcaDeCategoria(destino.categoria);
     descripcionCatalogo.textContent = marca + (marca === 'Maximilian' ? ' - ' + destino.categoria : '') +
@@ -996,12 +996,12 @@ function filtrarProductos(categoria, subcategoria) {
   });
 
   if (tituloCatalogo) {
-    tituloCatalogo.textContent = subcategoria || categoria;
+    tituloCatalogo.textContent = subcategoria ? etiquetaMenuColeccion(categoria, subcategoria) : categoria;
   }
 
   if (descripcionCatalogo) {
     const marcaCatalogo = marcaDeCategoria(categoria);
-    descripcionCatalogo.textContent = marcaCatalogo + (categoria && marcaCatalogo === 'Maximilian' ? ' - ' + categoria : '') + (subcategoria ? ' - ' + subcategoria : '');
+    descripcionCatalogo.textContent = marcaCatalogo + (categoria && marcaCatalogo === 'Maximilian' ? ' - ' + categoria : '') + (subcategoria ? ' - ' + etiquetaMenuColeccion(categoria, subcategoria) : '');
   }
 
   mostrarColeccionActual();
@@ -1407,7 +1407,7 @@ function renderizarVariantes(product) {
 
     colorOptions.innerHTML = `
       <button class="color-card selected" type="button">
-        <img src="${imagen}" alt="${nombre}">
+        <div class="color-image-wrap"><img src="${imagen}" alt="${nombre}"></div>
         <span>Color Unico</span>
       </button>
     `;
@@ -3078,6 +3078,8 @@ function renderizarTallas(tallasTexto, conservar) {
   if (!sizeGrid) return;
 
   const tallas = obtenerLista(tallasTexto);
+  const bloqueTalla = sizeGrid.closest('.detalle-opcion');
+  if (bloqueTalla) bloqueTalla.classList.toggle('oculto', tallas.length === 1 && /^(talla\s+)?(u|ú)nica$|^unitalla$/i.test(String(tallas[0]).trim()));
 
   sizeGrid.innerHTML = '';
 

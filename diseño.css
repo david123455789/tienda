@@ -4759,3 +4759,6 @@ body.visor-caballo-abierto {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+.color-options{margin-bottom:34px;}
+.color-card{display:flex;flex-direction:column;height:auto;}
