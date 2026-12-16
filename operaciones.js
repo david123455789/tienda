@@ -1982,7 +1982,7 @@ function armarAvisoDisponibilidad(pedido) {
     return `
       <div class="pedido-disponibilidad">
         <p class="pedido-disponibilidad-titulo">Disponibilidad confirmada en México</p>
-        <p>Contamos con disponibilidad de su pedido. El tiempo estimado de entrega es de 3 a 5 días hábiles.</p>
+        <p>Contamos con disponibilidad de su pedido. El tiempo estimado de entrega es de 2 a 3 días hábiles.</p>
       </div>
     `;
   }
