@@ -4762,3 +4762,12 @@ body.visor-caballo-abierto {
 
 .color-options{margin-bottom:34px;}
 .color-card{display:flex;flex-direction:column;height:auto;}
+
+.entrega-producto{display:flex;flex-direction:column;gap:6px;margin:6px 0 22px;}
+.entrega-etiqueta{display:inline-block;margin:6px 0 0;font-size:13px;letter-spacing:0.06em;}
+.entrega-producto .entrega-etiqueta{margin:0;font-size:14px;}
+.entrega-inmediata{color:#3d6b4a;}
+.entrega-especial{color:#8a6a2f;}
+.entrega-detalle,.entrega-nota{font-size:12px;color:var(--saddle);}
+.entrega-nota{opacity:0.8;}
+.carrito-aviso-entrega{margin:18px 0 0;padding:14px 16px;border-left:2px solid var(--charcoal);background:var(--pearl);font-size:14px;line-height:1.6;color:var(--saddle);}

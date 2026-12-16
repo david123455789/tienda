@@ -641,7 +641,18 @@ async function cargarAgotadosMaximilian() {
   } catch (error) {  }
 }
 
+let usaInventarioMx = false;
+
+function normalizarTalla(t) {
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+}
+
+function tallasMexico(valor) {
+  return String(valor || '').split(',').map(normalizarTalla).filter(Boolean);
+}
+
 function crearProductosDesdeSheets(productosRows, variantesRows) {
+  usaInventarioMx = productosRows.some(r => 'tallas_mexico' in r) || variantesRows.some(r => 'tallas_mexico' in r);
   const variantesActivas = variantesRows
     .filter(variante => estaActivo(variante.activo))
     .map(variante => {
@@ -659,6 +670,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
       price: Number(variante.precio),
       stock: disp.sinStock ? 0 : Number(variante.stock),
       tallas: variante.tallas,
+      tallasMx: tallasMexico(variante.tallas_mexico),
       mxVariantes: disp.base,
       image_url: variante.imagen_url
       };
@@ -695,6 +707,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
         stock: primeraVariante ? primeraVariante.stock : (dispProducto && dispProducto.sinStock ? 0 : Number(producto.stock)),
         mxVariantes: dispProducto ? dispProducto.base : null,
         tallas: primeraVariante ? primeraVariante.tallas : producto.tallas,
+        tallasMx: primeraVariante ? [] : tallasMexico(producto.tallas_mexico),
         grip: producto.Grip || producto.grip || '',
         belt: producto.Belt || producto.belt || '',
         image_url: primeraVariante ? primeraVariante.image_url : producto.imagen_url,
@@ -1583,6 +1596,42 @@ function agregarAlCarrito(product) {
   });
 }
 
+function clasificarEntrega(item) {
+  if (!usaInventarioMx) return '';
+  const prod = productos.find(p => p.id === item.id);
+  if (!prod) return '';
+  const fuente = item.idVariante
+    ? (prod.variantes || []).find(v => v.id_variante === item.idVariante)
+    : prod;
+  const lista = fuente && fuente.tallasMx ? fuente.tallasMx : [];
+  const talla = normalizarTalla(item.talla);
+  if (talla === 'sin talla') return lista.length ? 'inmediata' : 'especial';
+  return lista.includes(talla) ? 'inmediata' : 'especial';
+}
+
+function etiquetaEntrega(item) {
+  const tipo = clasificarEntrega(item);
+  if (tipo === 'inmediata') return '<p class="entrega-etiqueta entrega-inmediata">Entrega inmediata · 2 a 3 días hábiles</p>';
+  if (tipo === 'especial') return '<p class="entrega-etiqueta entrega-especial">Pedido especial · 30 a 40 días hábiles</p>';
+  return '';
+}
+
+function actualizarEntregaProducto() {
+  const caja = document.getElementById('entrega-producto');
+  if (!caja) return;
+  const prod = productoActual;
+  if (!usaInventarioMx || !prod) { caja.classList.add('oculto'); return; }
+  const fuente = varianteActual || ((prod.variantes || []).length ? null : prod);
+  const agotado = fuente && Number(fuente.stock) <= 0;
+  if (!fuente || agotado || !tallaSeleccionada) { caja.classList.add('oculto'); return; }
+  const tipo = clasificarEntrega({ id: prod.id, idVariante: varianteActual ? varianteActual.id_variante : null, talla: tallaSeleccionada });
+  const texto = tipo === 'inmediata'
+    ? '<span class="entrega-etiqueta entrega-inmediata">Entrega inmediata · 2 a 3 días hábiles</span>'
+    : '<span class="entrega-etiqueta entrega-especial">Pedido especial · 30 a 40 días hábiles</span><span class="entrega-detalle">Este artículo se gestiona directamente desde España.</span>';
+  caja.innerHTML = texto + '<span class="entrega-nota">Inventario actualizado cada 24 horas, sujeto a confirmación.</span>';
+  caja.classList.remove('oculto');
+}
+
 function mostrarCarrito() {
   actualizarRuta('/carrito');
   if (vistaInicio) vistaInicio.classList.add('oculto');
@@ -1668,11 +1717,15 @@ function renderizarResumenCheckout() {
         <div class="checkout-item-info">
           <p class="checkout-item-nombre">${item.nombre}</p>
           <p class="checkout-item-detalle">${detalles}</p>
+          ${etiquetaEntrega(item)}
         </div>
         <strong>${dinero(subtotal)}</strong>
       </div>
     `;
   }).join('');
+
+  const avisoEspecial = document.getElementById('aviso-entrega-especial');
+  if (avisoEspecial) avisoEspecial.classList.toggle('oculto', usaInventarioMx && !itemsCheckout.some(i => clasificarEntrega(i) === 'especial'));
 
   const envio = itemsCheckout.length ? costoEnvioPara(total) : 0;
   const subEl = document.getElementById('checkout-subtotal');
@@ -3005,6 +3058,7 @@ function renderizarCarrito() {
       <div class="carrito-item-info">
         <h3>${item.nombre}</h3>
         <p class="carrito-item-detalle">${detalles}</p>
+        ${etiquetaEntrega(item)}
         <p class="carrito-item-precio">${dinero(item.precio)} c/u</p>
 
         <div class="carrito-cantidad" aria-label="Cantidad">
@@ -3022,6 +3076,17 @@ function renderizarCarrito() {
 
     carritoContenido.appendChild(tarjeta);
   });
+
+  const hayEspecial = carrito.some(i => clasificarEntrega(i) === 'especial');
+  const hayInmediata = carrito.some(i => clasificarEntrega(i) === 'inmediata');
+  if (hayEspecial) {
+    const aviso = document.createElement('p');
+    aviso.className = 'carrito-aviso-entrega';
+    aviso.textContent = hayInmediata
+      ? 'Tu carrito incluye productos de entrega inmediata y pedidos especiales desde España. Te confirmamos por WhatsApp cómo se enviará tu pedido.'
+      : 'Tu carrito incluye pedidos especiales desde España. Te confirmamos por WhatsApp el tiempo exacto de entrega.';
+    carritoContenido.appendChild(aviso);
+  }
 
   if (subC) subC.textContent = dinero(total);
   if (envC) envC.textContent = 'Se calcula al pagar';
@@ -3137,10 +3202,13 @@ function renderizarTallas(tallasTexto, conservar) {
 
       boton.classList.add('selected');
       actualizarUrlProducto(true);
+      actualizarEntregaProducto();
     });
 
     sizeGrid.appendChild(boton);
   });
+
+  actualizarEntregaProducto();
 }
 
 function esMantilla(product) {
