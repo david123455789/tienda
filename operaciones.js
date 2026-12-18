@@ -993,7 +993,7 @@ function filtrarProductos(categoria, subcategoria) {
   ultimaCategoria = categoria;
   ultimaSubcategoria = subcategoria;
 
-  const normalizar = texto => String(texto || '').trim().toLowerCase();
+  const normalizar = texto => String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
   const filtrados = productos.filter(product => {
     const categoriaProducto = product.categoria || product['categorÃ­a'];
@@ -1697,6 +1697,7 @@ function marcaDeCategoria(categoria) {
   const texto = String(categoria || '').trim().toLowerCase();
   if (texto === 'propio') return 'IN Collection';
   if (texto === 'tá, tchau') return 'Tá, Tchau';
+  if (texto === 'black saddle') return 'Black Saddle';
   return 'Maximilian';
 }
 
