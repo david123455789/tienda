@@ -708,6 +708,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
         mxVariantes: dispProducto ? dispProducto.base : null,
         tallas: primeraVariante ? primeraVariante.tallas : producto.tallas,
         tallasMx: primeraVariante ? [] : tallasMexico(producto.tallas_mexico),
+        entregaInmediata: /peluche/i.test(producto.nombre || '') || /^(si|sí|1|true)$/i.test(String(producto.entrega_inmediata || '').trim()),
         grip: producto.Grip || producto.grip || '',
         belt: producto.Belt || producto.belt || '',
         image_url: primeraVariante ? primeraVariante.image_url : producto.imagen_url,
@@ -1597,8 +1598,9 @@ function agregarAlCarrito(product) {
 }
 
 function clasificarEntrega(item) {
-  if (!usaInventarioMx) return '';
   const prod = productos.find(p => p.id === item.id);
+  if (prod && prod.entregaInmediata) return 'inmediata';
+  if (!usaInventarioMx) return '';
   if (!prod) return '';
   const fuente = item.idVariante
     ? (prod.variantes || []).find(v => v.id_variante === item.idVariante)
@@ -1620,9 +1622,17 @@ function actualizarEntregaProducto() {
   const caja = document.getElementById('entrega-producto');
   if (!caja) return;
   const prod = productoActual;
-  if (!usaInventarioMx || !prod) { caja.classList.add('oculto'); return; }
+  caja.classList.remove('entrega-destacada');
+  if (!prod || (!usaInventarioMx && !prod.entregaInmediata)) { caja.classList.add('oculto'); return; }
   const fuente = varianteActual || ((prod.variantes || []).length ? null : prod);
   const agotado = fuente && Number(fuente.stock) <= 0;
+  if (prod.entregaInmediata) {
+    if (agotado) { caja.classList.add('oculto'); return; }
+    caja.classList.add('entrega-destacada');
+    caja.innerHTML = '<span class="entrega-destacada-icono" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg></span><span class="entrega-destacada-texto"><strong>Entrega inmediata</strong><span>Recíbelo en <b>2 a 3 días hábiles</b> en toda la República Mexicana.</span><em>Listo para regalar, disponible en nuestra boutique.</em></span>';
+    caja.classList.remove('oculto');
+    return;
+  }
   if (!fuente || agotado || !tallaSeleccionada) { caja.classList.add('oculto'); return; }
   const tipo = clasificarEntrega({ id: prod.id, idVariante: varianteActual ? varianteActual.id_variante : null, talla: tallaSeleccionada });
   const texto = tipo === 'inmediata'
@@ -1725,7 +1735,7 @@ function renderizarResumenCheckout() {
   }).join('');
 
   const avisoEspecial = document.getElementById('aviso-entrega-especial');
-  if (avisoEspecial) avisoEspecial.classList.toggle('oculto', usaInventarioMx && !itemsCheckout.some(i => clasificarEntrega(i) === 'especial'));
+  if (avisoEspecial) avisoEspecial.classList.toggle('oculto', itemsCheckout.length > 0 && itemsCheckout.every(i => clasificarEntrega(i) === 'inmediata'));
 
   const envio = itemsCheckout.length ? costoEnvioPara(total) : 0;
   const subEl = document.getElementById('checkout-subtotal');
