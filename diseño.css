@@ -4787,3 +4787,8 @@ body.visor-caballo-abierto {
 @media (max-width:1000px){
   .detalle-galeria-lista{width:min(100%,560px);gap:8px;}
 }
+
+.detalle-galeria #detalle-imagen{width:min(100%,450px);justify-self:center;}
+@media (max-width:1000px){
+  .detalle-galeria #detalle-imagen{width:min(100%,380px);}
+}
