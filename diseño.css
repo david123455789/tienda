@@ -4779,3 +4779,11 @@ body.visor-caballo-abierto {
 .entrega-destacada-texto b{color:var(--charcoal);}
 .entrega-destacada-texto em{font-size:13px;opacity:0.85;}
 @media (max-width:700px){.entrega-producto.entrega-destacada{padding:14px;gap:12px;}.entrega-destacada-icono{width:46px;height:46px;}}
+
+@media (min-width:1001px){
+  .detalle-layout{grid-template-columns:minmax(0,1fr) minmax(360px,1fr);gap:64px;}
+  .detalle-galeria-lista{width:min(100%,760px);gap:10px;}
+}
+@media (max-width:1000px){
+  .detalle-galeria-lista{width:min(100%,560px);gap:8px;}
+}
