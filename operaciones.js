@@ -3,7 +3,7 @@ const productosDestacados = document.getElementById('productos-destacados');
 
 const tituloCatalogo = document.getElementById('titulo-catalogo');
 const descripcionCatalogo = document.getElementById('descripcion-catalogo');
-const tallas = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XS', '3XS', '4XS', '5XS', '6', '7', '8', '9', '10','17.5','Talla Grande(Hombre)','Talla Mediana(Mujer)','Talla Chica(Niños)'];
+const tallas = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XS', '3XS', '4XS', '5XS', '6', '7', '8', '9', '17.5','10','Talla Grande(Hombre)','Talla Mediana(Mujer)','Talla Chica(Niños)'];
 
 const vistaInicio = document.getElementById('vista-inicio');
 const vistaColeccion = document.getElementById('vista-coleccion');
@@ -1698,6 +1698,7 @@ function marcaDeCategoria(categoria) {
   if (texto === 'propio') return 'IN Collection';
   if (texto === 'tá, tchau') return 'Tá, Tchau';
   if (texto === 'black saddle') return 'Black Saddle';
+  if (texto === 'equorum & hbc') return 'Equorum & HBC';
   return 'Maximilian';
 }
 

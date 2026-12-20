@@ -4792,3 +4792,27 @@ body.visor-caballo-abierto {
 @media (max-width:1000px){
   .detalle-galeria #detalle-imagen{width:min(100%,380px);}
 }
+
+@media (max-width:1700px) and (min-width:701px){
+  .site-header{padding-left:clamp(14px,2.5vw,48px);padding-right:clamp(14px,2.5vw,48px);gap:clamp(14px,2vw,34px);}
+  .site-header .brand-divider,.site-header .brand-wordmark{display:none;}
+  .site-header .brand-link{min-width:auto;}
+  .site-header .navbar{gap:clamp(10px,1.8vw,34px);justify-content:flex-end;}
+}
+@media (max-width:1400px) and (min-width:701px){
+  .site-header .nav-link{font-size:0.9rem;letter-spacing:1.4px;}
+  .site-header .menu-label{font-size:0.86rem;letter-spacing:1.4px;}
+}
+@media (max-width:1200px) and (min-width:701px){
+  .site-header .nav-link{font-size:0.82rem;letter-spacing:0.9px;}
+  .site-header .menu-label{font-size:0.76rem;letter-spacing:0.9px;}
+  .site-header .navbar{gap:clamp(6px,1.2vw,14px);}
+  .site-header .chevron{display:none;}
+}
+@media (max-width:900px) and (min-width:701px){
+  .site-header{padding-left:10px;padding-right:10px;gap:8px;}
+  .site-header .nav-link{font-size:0.7rem;letter-spacing:0.4px;}
+  .site-header .menu-label{font-size:0.64rem;letter-spacing:0.4px;}
+  .site-header .navbar{gap:6px;}
+  .site-header .header-icon{width:22px;height:22px;}
+}
