@@ -3,7 +3,7 @@ const productosDestacados = document.getElementById('productos-destacados');
 
 const tituloCatalogo = document.getElementById('titulo-catalogo');
 const descripcionCatalogo = document.getElementById('descripcion-catalogo');
-const tallas = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XS', '3XS', '4XS', '5XS', '6', '7', '8', '9', '17.5','10','Talla Grande(Hombre)','Talla Mediana(Mujer)','Talla Chica(Niños)'];
+const tallas = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XS', '3XS', '4XS', '5XS', '6', '7', '8', '9', '10','Talla Grande(Hombre)','Talla Mediana(Mujer)','Talla Chica(Niños)'];
 
 const vistaInicio = document.getElementById('vista-inicio');
 const vistaColeccion = document.getElementById('vista-coleccion');
@@ -1762,7 +1762,138 @@ function renderizarResumenCheckout() {
   actualizarBotonClip();
 }
 
+const cacheCodigosPostales = {};
+
+function cargarBloqueCp(prefijo) {
+  if (!cacheCodigosPostales[prefijo]) {
+    cacheCodigosPostales[prefijo] = fetch('/cp/' + prefijo + '.json')
+      .then(r => r.ok ? r.json() : {})
+      .catch(() => ({}));
+  }
+  return cacheCodigosPostales[prefijo];
+}
+
+function activarSugerenciasCp(ids) {
+  const inputCp = document.getElementById(ids.cp);
+  if (!inputCp || inputCp.dataset.sugerencias) return;
+  inputCp.dataset.sugerencias = '1';
+
+  const envoltura = document.createElement('div');
+  envoltura.className = 'cp-campo' + (inputCp.classList.contains('solo-envio') ? ' solo-envio' : '');
+  inputCp.parentNode.insertBefore(envoltura, inputCp);
+  envoltura.appendChild(inputCp);
+
+  const lista = document.createElement('div');
+  lista.className = 'cp-sugerencias oculto';
+  lista.setAttribute('role', 'listbox');
+  envoltura.appendChild(lista);
+
+  inputCp.setAttribute('autocomplete', 'off');
+
+  let opciones = [];
+  let activa = -1;
+  let peticion = 0;
+
+  function cerrar() {
+    lista.classList.add('oculto');
+    lista.innerHTML = '';
+    opciones = [];
+    activa = -1;
+  }
+
+  function marcar(indice) {
+    const botones = lista.querySelectorAll('button');
+    botones.forEach(b => b.classList.remove('activa'));
+    activa = indice;
+    if (botones[indice]) {
+      botones[indice].classList.add('activa');
+      botones[indice].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function elegir(opcion) {
+    inputCp.value = opcion.cp;
+    const colonia = document.getElementById(ids.colonia);
+    const ciudad = document.getElementById(ids.ciudad);
+    const estado = document.getElementById(ids.estado);
+    const texto = document.getElementById(ids.texto);
+    if (colonia) colonia.value = opcion.colonia;
+    if (ciudad) ciudad.value = opcion.municipio;
+    if (estado) estado.value = opcion.estado;
+    if (texto) texto.textContent = opcion.municipio + ', ' + opcion.estado;
+    cerrar();
+    const calle = document.getElementById(ids.calle);
+    if (calle) calle.focus();
+  }
+
+  async function mostrar() {
+    const valor = inputCp.value;
+    const numero = ++peticion;
+    if (valor.length < 3) { cerrar(); return; }
+
+    const bloque = await cargarBloqueCp(valor.slice(0, 3));
+    if (numero !== peticion) return;
+
+    const encontradas = [];
+    Object.keys(bloque).sort().forEach(cp => {
+      if (!cp.startsWith(valor)) return;
+      const [municipio, estado, colonias] = bloque[cp];
+      colonias.forEach(colonia => encontradas.push({ cp, colonia, municipio, estado }));
+    });
+
+    opciones = encontradas.slice(0, 40);
+    lista.innerHTML = '';
+    activa = -1;
+
+    if (!opciones.length) { lista.classList.add('oculto'); return; }
+
+    const titulo = document.createElement('p');
+    titulo.className = 'cp-sugerencias-titulo';
+    titulo.textContent = 'Código postal - Colonia';
+    lista.appendChild(titulo);
+
+    opciones.forEach((opcion, indice) => {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      const numeroCp = document.createElement('span');
+      numeroCp.className = 'cp-sugerencia-cp';
+      numeroCp.textContent = opcion.cp;
+      boton.appendChild(numeroCp);
+      boton.appendChild(document.createTextNode(' - ' + opcion.colonia));
+      boton.addEventListener('mousedown', evento => {
+        evento.preventDefault();
+        elegir(opcion);
+      });
+      boton.addEventListener('mouseenter', () => marcar(indice));
+      lista.appendChild(boton);
+    });
+
+    lista.classList.remove('oculto');
+  }
+
+  inputCp.addEventListener('input', mostrar);
+  inputCp.addEventListener('focus', () => { if (inputCp.value.length >= 3) mostrar(); });
+  inputCp.addEventListener('blur', () => setTimeout(cerrar, 120));
+
+  inputCp.addEventListener('keydown', evento => {
+    if (lista.classList.contains('oculto') || !opciones.length) return;
+    if (evento.key === 'ArrowDown') {
+      evento.preventDefault();
+      marcar(Math.min(activa + 1, opciones.length - 1));
+    } else if (evento.key === 'ArrowUp') {
+      evento.preventDefault();
+      marcar(Math.max(activa - 1, 0));
+    } else if (evento.key === 'Enter' && activa >= 0) {
+      evento.preventDefault();
+      elegir(opciones[activa]);
+    } else if (evento.key === 'Escape') {
+      cerrar();
+    }
+  });
+}
+
 function configurarCheckout() {
+  activarSugerenciasCp({ cp: 'checkout-cp', colonia: 'checkout-colonia', ciudad: 'checkout-ciudad', estado: 'checkout-estado', texto: 'checkout-cp-estado', calle: 'checkout-calle' });
   const inputCp = document.getElementById('checkout-cp');
 
   if (inputCp) {
@@ -2866,6 +2997,8 @@ function configurarCuenta() {
       if (estadoTexto) estadoTexto.textContent = '';
     });
   }
+
+  activarSugerenciasCp({ cp: 'dir-cp', colonia: 'dir-colonia', ciudad: 'dir-ciudad', estado: 'dir-estado', texto: 'dir-cp-estado', calle: 'dir-calle' });
 
   const inputCp = document.getElementById('dir-cp');
 
