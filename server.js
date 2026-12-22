@@ -83,12 +83,6 @@ app.get('/api/products', async (req, res) => {
   }
 });
 
-/* ======================= PAGOS (Mercado Pago + PayPal) ======================= */
-/* Estas rutas existen para que /api/crear-pago y /api/crear-pago-paypal        */
-/* también funcionen en local con "node server.js". En Vercel, los archivos     */
-/* crear-pago.js y crear-pago-paypal.js dentro de /api funcionan solos y estas  */
-/* rutas de aquí simplemente no se usan (Vercel no ejecuta server.js).          */
-
 const crearPagoMercadoPago = require('./api/crear-pago');
 const crearPagoPaypal = require('./api/crear-pago-paypal');
 const tarjetas = require('./api/tarjetas');
@@ -107,7 +101,7 @@ app.post('/api/crear-pago-paypal', crearPagoPaypal);
 app.all('/api/tarjetas', tarjetas);
 app.post('/api/pagar-con-tarjeta', pagarConTarjeta);
 app.post('/api/confirmar-pedido', confirmarPedido);
-app.get('/api/pedidos', pedidos);
+app.all('/api/pedidos', pedidos);
 app.all('/api/webhook-mercadopago', webhookMercadoPago);
 app.post('/api/pagar-con-clip', pagarConClip);
 app.post('/api/confirmar-pago-clip', confirmarPagoClip);
@@ -115,7 +109,8 @@ app.post('/api/crear-link-clip', crearLinkClip);
 app.post('/api/confirmar-link-clip', confirmarLinkClip);
 app.post('/api/webhook-clip', webhookClip);
 
-// Cualquier dirección que no sea un archivo ni /api abre la tienda (para rutas como /maximilian-hombre-jackets-hoodies).
+app.get('/pedidos', (req, res) => res.sendFile(require('path').resolve('pedidos.html')));
+
 app.use((req, res, next) => {
   if (req.method === 'GET' && !req.path.startsWith('/api/') && !require('path').extname(req.path)) {
     return res.sendFile(require('path').resolve('index.html'));

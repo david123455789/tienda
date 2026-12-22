@@ -1,4 +1,4 @@
-const { obtenerUsuarioDesdeToken } = require('./_firebaseAdmin');
+const { obtenerUsuarioDesdeToken, obtenerFirestoreAdmin } = require('./_firebaseAdmin');
 const { leerFilas, actualizarCeldas } = require('./_sheetsPedidos');
 const { enviarCorreoEstatus } = require('./_correo');
 const crypto = require('crypto');
@@ -159,6 +159,187 @@ async function notificarCambioEstatus(req, res) {
   return res.status(200).json({ ok: true, enviado });
 }
 
+const ESTATUS_PEDIDO = ['Aceptado', 'En proceso', 'Pedido aceptado', 'Enviado', 'Entregado'];
+
+function correosPrincipales() {
+  return String(process.env.ADMIN_PRINCIPAL || '')
+    .split(',')
+    .map(c => c.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+async function leerCorreosAdicionales() {
+  const documento = await obtenerFirestoreAdmin().collection('config').doc('admins').get();
+  const lista = documento.exists ? documento.data().correos : [];
+  return Array.isArray(lista) ? lista.map(c => String(c).trim().toLowerCase()).filter(Boolean) : [];
+}
+
+async function verificarAdmin(req) {
+  const usuario = await obtenerUsuarioDesdeToken(req);
+  const correo = (usuario.email || '').trim().toLowerCase();
+
+  const rechazar = () => {
+    const error = new Error('Tu correo no tiene acceso a este sistema.');
+    error.status = 403;
+    return error;
+  };
+
+  if (!usuario.verificado || !correo) throw rechazar();
+
+  const esPrincipal = correosPrincipales().includes(correo);
+
+  if (!esPrincipal) {
+    const adicionales = await leerCorreosAdicionales();
+    if (!adicionales.includes(correo)) throw rechazar();
+  }
+
+  return { ...usuario, correo, esPrincipal };
+}
+
+function productosDePedido(filasProducto, idEnvio) {
+  return filasProducto
+    .filter((f, i) => i > 0 && f[COL_PRODUCTO.idEnvio] === idEnvio)
+    .map(f => ({
+      nombre: f[COL_PRODUCTO.nombre] || '',
+      cantidad: f[COL_PRODUCTO.cantidad] || 1,
+      talla: f[COL_PRODUCTO.talla] || '',
+      color: f[COL_PRODUCTO.color] || '',
+      grip: f[COL_PRODUCTO.grip] || '',
+      belt: f[COL_PRODUCTO.belt] || ''
+    }));
+}
+
+async function adminListar(res, admin) {
+  const [filasEnvio, filasProducto] = await Promise.all([leerFilas('Envio'), leerFilas('Producto')]);
+  const encabezados = (filasEnvio[0] || []).map(t => String(t || '').trim());
+  const productosPorPedido = {};
+
+  filasProducto.forEach((f, i) => {
+    const id = f[COL_PRODUCTO.idEnvio];
+    if (i === 0 || !id) return;
+    if (!productosPorPedido[id]) productosPorPedido[id] = [];
+    productosPorPedido[id].push({
+      nombre: f[COL_PRODUCTO.nombre] || '',
+      cantidad: f[COL_PRODUCTO.cantidad] || 1,
+      talla: f[COL_PRODUCTO.talla] || '',
+      color: f[COL_PRODUCTO.color] || '',
+      grip: f[COL_PRODUCTO.grip] || '',
+      belt: f[COL_PRODUCTO.belt] || ''
+    });
+  });
+
+  const pedidos = [];
+
+  filasEnvio.forEach((fila, indice) => {
+    const id = String(fila[COL_ENVIO.id] || '').trim();
+    if (indice === 0 || !id) return;
+    pedidos.push({
+      fila: indice + 1,
+      datos: Array.from({ length: Math.max(fila.length, encabezados.length) }, (_, i) => fila[i] === undefined ? '' : String(fila[i])),
+      productos: productosPorPedido[id] || []
+    });
+  });
+
+  pedidos.reverse();
+
+  return res.status(200).json({
+    usuario: { correo: admin.correo, nombre: admin.nombre, esPrincipal: admin.esPrincipal },
+    encabezados,
+    estatus: ESTATUS_PEDIDO,
+    pedidos
+  });
+}
+
+async function adminCambiarEstatus(req, res) {
+  const { idEnvio, fila, estatus, avisar } = leerCuerpo(req);
+  const numeroFila = Number(fila);
+
+  if (!idEnvio || !Number.isInteger(numeroFila) || numeroFila < 2 || !ESTATUS_PEDIDO.includes(estatus)) {
+    return res.status(400).json({ error: 'Datos no válidos.' });
+  }
+
+  const actual = await leerFilas(`Envio!A${numeroFila}:K${numeroFila}`);
+  const filaActual = actual[0] || [];
+
+  if (String(filaActual[COL_ENVIO.id] || '').trim() !== idEnvio) {
+    return res.status(409).json({ error: 'El pedido cambió de lugar en el Sheet. Actualiza la lista e intenta de nuevo.' });
+  }
+
+  await actualizarCeldas(`Envio!K${numeroFila}`, [[estatus]]);
+
+  let enviado = false;
+
+  if (avisar) {
+    const filasProducto = await leerFilas('Producto');
+    const correo = String(filaActual[COL_ENVIO.correo] || '').trim();
+    const tienda = (await leerFilas(`Envio!T${numeroFila}`))[0];
+
+    try {
+      enviado = await enviarCorreoEstatus({
+        idEnvio,
+        nombre: filaActual[COL_ENVIO.nombre] || '',
+        correo,
+        estatus,
+        tipo: String((tienda || [])[0] || '').trim().toLowerCase() === 'tienda' ? 'tienda' : 'envio',
+        productos: productosDePedido(filasProducto, idEnvio)
+      });
+    } catch (error) {
+      console.error('No se pudo enviar el correo de estatus:', error);
+    }
+  }
+
+  return res.status(200).json({ ok: true, enviado });
+}
+
+async function adminAccesos(req, res, admin) {
+  if (!admin.esPrincipal) {
+    return res.status(403).json({ error: 'Solo el administrador principal puede cambiar accesos.' });
+  }
+
+  const principales = correosPrincipales();
+
+  if (req.method === 'GET') {
+    return res.status(200).json({ principales, adicionales: await leerCorreosAdicionales() });
+  }
+
+  const { operacion, correo } = leerCuerpo(req);
+  const limpio = String(correo || '').trim().toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpio)) {
+    return res.status(400).json({ error: 'Escribe un correo válido.' });
+  }
+
+  let adicionales = await leerCorreosAdicionales();
+
+  if (operacion === 'agregar') {
+    if (!adicionales.includes(limpio) && !principales.includes(limpio)) adicionales.push(limpio);
+  } else if (operacion === 'quitar') {
+    adicionales = adicionales.filter(c => c !== limpio);
+  } else {
+    return res.status(400).json({ error: 'Operación no válida.' });
+  }
+
+  await obtenerFirestoreAdmin().collection('config').doc('admins').set({ correos: adicionales });
+
+  return res.status(200).json({ principales, adicionales });
+}
+
+async function manejarAdmin(req, res, accion) {
+  try {
+    const admin = await verificarAdmin(req);
+
+    if (accion === 'admin-lista' && req.method === 'GET') return await adminListar(res, admin);
+    if (accion === 'admin-estatus' && req.method === 'POST') return await adminCambiarEstatus(req, res);
+    if (accion === 'admin-accesos') return await adminAccesos(req, res, admin);
+
+    return res.status(404).json({ error: 'Acción no encontrada.' });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    console.error('Error en el sistema de pedidos:', error);
+    return res.status(500).json({ error: 'No se pudo completar la operación.', message: error.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   aplicarCors(req, res);
 
@@ -168,6 +349,12 @@ module.exports = async function handler(req, res) {
 
   if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ error: 'Metodo no permitido' });
+  }
+
+  const accionAdmin = req.query && req.query.accion;
+
+  if (typeof accionAdmin === 'string' && accionAdmin.startsWith('admin-')) {
+    return manejarAdmin(req, res, accionAdmin);
   }
 
   if (req.method === 'POST' && req.query && req.query.accion === 'notificar') {

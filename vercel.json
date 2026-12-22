@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/api/webhook-mercadopago",
+      "destination": "/api/confirmar-pedido?webhook=mp"
+    },
+    {
+      "source": "/pedidos",
+      "destination": "/pedidos.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

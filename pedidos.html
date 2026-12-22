@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Pedidos · In Equestrian Shop</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png">
+  <link rel="stylesheet" href="pedidos.css">
+</head>
+<body>
+
+<section id="pantalla-acceso" class="acceso">
+  <div class="acceso-caja">
+    <img src="imagenes/logo.png" alt="In Equestrian Shop" class="acceso-logo">
+    <p class="acceso-kicker">Panel interno</p>
+    <h1>Pedidos</h1>
+    <p class="acceso-texto">Solo pueden entrar las personas autorizadas.</p>
+    <button id="btn-entrar" type="button" class="btn-principal">Entrar con Google</button>
+    <p id="acceso-mensaje" class="acceso-mensaje" role="alert"></p>
+  </div>
+</section>
+
+<div id="app" class="app oculto">
+  <header class="barra">
+    <div class="barra-marca">
+      <img src="imagenes/logo.png" alt="" class="barra-logo">
+      <span class="barra-titulo">Pedidos</span>
+    </div>
+    <div class="barra-acciones">
+      <button id="btn-actualizar" type="button" class="btn-claro">Actualizar</button>
+      <button id="btn-accesos" type="button" class="btn-claro oculto">Accesos</button>
+      <span id="barra-usuario" class="barra-usuario"></span>
+      <button id="btn-salir" type="button" class="btn-claro">Salir</button>
+    </div>
+  </header>
+
+  <main class="contenido">
+    <div id="resumen" class="resumen"></div>
+
+    <div class="filtros">
+      <input id="buscar" type="search" placeholder="Buscar por pedido, cliente, correo, teléfono o producto" autocomplete="off">
+      <select id="filtro-tipo" aria-label="Tipo de entrega">
+        <option value="">Envío y tienda</option>
+        <option value="envio">Envío a domicilio</option>
+        <option value="tienda">Recoger en tienda</option>
+      </select>
+      <select id="filtro-origen" aria-label="Origen">
+        <option value="">México y España</option>
+        <option value="mexico">Sale de México</option>
+        <option value="espana">Se pide a España</option>
+        <option value="sin">Sin origen</option>
+      </select>
+    </div>
+
+    <p id="conteo" class="conteo"></p>
+    <div id="lista" class="lista"></div>
+    <p id="vacio" class="vacio oculto">No hay pedidos con esos filtros.</p>
+  </main>
+</div>
+
+<div id="fondo" class="fondo oculto"></div>
+
+<aside id="detalle" class="detalle oculto" aria-hidden="true" aria-label="Detalle del pedido">
+  <div class="detalle-cabecera">
+    <div>
+      <p id="detalle-fecha" class="detalle-fecha"></p>
+      <h2 id="detalle-id"></h2>
+    </div>
+    <button id="cerrar-detalle" type="button" class="cerrar" aria-label="Cerrar">&times;</button>
+  </div>
+  <div id="detalle-cuerpo" class="detalle-cuerpo"></div>
+</aside>
+
+<div id="modal-accesos" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-accesos">
+  <div class="modal-caja">
+    <button id="cerrar-accesos" type="button" class="cerrar" aria-label="Cerrar">&times;</button>
+    <h2 id="titulo-accesos">Accesos</h2>
+    <p class="modal-texto">Las personas de esta lista pueden entrar con su cuenta de Google. Tú siempre tienes acceso.</p>
+    <div id="lista-accesos" class="lista-accesos"></div>
+    <form id="form-accesos" class="form-accesos">
+      <input id="correo-acceso" type="email" placeholder="correo@gmail.com" required>
+      <button type="submit" class="btn-principal">Dar acceso</button>
+    </form>
+    <p id="accesos-mensaje" class="acceso-mensaje" role="alert"></p>
+  </div>
+</div>
+
+<div id="aviso" class="aviso oculto" role="status"></div>
+
+<script type="module" src="pedidos.js"></script>
+</body>
+</html>

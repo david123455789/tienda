@@ -1,4 +1,3 @@
-// Se cargan al usarse (no al iniciar) para que, si algo falla, el error llegue como mensaje claro.
 function cargarFirebaseAdmin() {
   try {
     return {
@@ -33,16 +32,6 @@ function cargarFirebaseAdmin() {
     }
   }
 }
-
-/*
- * Este archivo confirma, del lado del servidor, quién es realmente el usuario
- * que está haciendo la petición (usando su token de Firebase), para que nadie
- * pueda leer, agregar o borrar tarjetas de otra persona con solo cambiar un uid
- * en la petición.
- *
- * Necesita la variable de entorno FIREBASE_SERVICE_ACCOUNT con el JSON de la
- * cuenta de servicio de Firebase, en una sola línea. Instrucciones abajo.
- */
 
 function obtenerAppFirebaseAdmin() {
   const { initializeApp, cert, getApps, getApp } = cargarFirebaseAdmin();
@@ -97,7 +86,7 @@ async function obtenerUsuarioDesdeToken(req) {
   try {
     const { getAuth } = cargarFirebaseAdmin();
     const datos = await getAuth(app).verifyIdToken(idToken);
-    return { uid: datos.uid, email: datos.email || '', nombre: datos.name || '' };
+    return { uid: datos.uid, email: datos.email || '', nombre: datos.name || '', verificado: datos.email_verified === true };
   } catch (error) {
     const errorAuth = new Error('Tu sesión no es válida o ya expiró.');
     errorAuth.status = 401;
