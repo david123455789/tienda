@@ -116,7 +116,38 @@ h1,h2,h3,p{margin:0;}
 .pie-edicion button{white-space:nowrap;padding:12px 20px;}
 .pie-edicion .aviso-correo{margin-right:auto;}
 
+.tabs-vista{display:flex;gap:6px;margin-bottom:22px;border-bottom:1px solid var(--borde);}
+.tabs-vista button{padding:12px 22px;border:0;border-bottom:2px solid transparent;background:transparent;cursor:pointer;letter-spacing:0.12em;text-transform:uppercase;font-size:13px;color:var(--saddle);}
+.tabs-vista button.activo{color:var(--black);border-bottom-color:var(--black);}
+.stats-barra{margin-bottom:18px;}
+.stats-barra select{padding:12px 14px;border:1px solid var(--borde);background:#fff;border-radius:0;}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px;}
+.kpi{display:flex;flex-direction:column;gap:4px;padding:18px;background:#fff;border:1px solid var(--borde);}
+.kpi-titulo{font-size:12px;letter-spacing:0.18em;text-transform:uppercase;color:var(--saddle);}
+.kpi-valor{font-size:30px;font-weight:500;}
+.kpi-var{font-size:13px;color:var(--saddle);}
+.kpi-var.sube{color:#2f6b3f;}
+.kpi-var.baja{color:#8a3b2f;}
+.panel-stat{padding:20px;background:#fff;border:1px solid var(--borde);}
+.panel-stat h3{font-size:13px;letter-spacing:0.18em;text-transform:uppercase;color:var(--saddle);font-weight:600;margin-bottom:14px;}
+.panel-ancho{margin-bottom:18px;}
+.grafica{width:100%;height:auto;display:block;}
+.g-linea{stroke:var(--borde);stroke-width:1;}
+.g-texto{font-size:12px;fill:var(--saddle);}
+.g-barra{fill:var(--charcoal);}
+.g-barra:hover{fill:var(--saddle);}
+.stat-nota{margin-top:10px;font-size:13px;color:var(--saddle);}
+.stat-vacio{font-size:14px;color:var(--saddle);}
+.rejilla-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:12px;}
+.stat-fila{margin-bottom:12px;}
+.stat-cab{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin-bottom:4px;}
+.stat-nombre{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.stat-pista{height:6px;background:var(--pearl);}
+.stat-relleno{height:100%;background:var(--charcoal);}
+
 @media (max-width:1000px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .rejilla-stats{grid-template-columns:1fr;}
   .prod-edicion{grid-template-columns:repeat(3,minmax(0,1fr));}
   .prod-edicion input:first-child{grid-column:1/-1;}
   .fila{grid-template-columns:130px minmax(0,1fr) 100px 140px;}

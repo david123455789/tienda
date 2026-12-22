@@ -521,6 +521,236 @@ async function guardarEdicion(pedido, rejilla, listaProd, avisar, boton) {
   }
 }
 
+function numero(valor) {
+  const n = parseFloat(String(valor || '').replace(/[^0-9.\-]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function fechaDe(pedido) {
+  const m = String(pedido.datos[C.fecha] || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  if (!m) return null;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0));
+}
+
+function dineroCorto(n) {
+  return '$' + Math.round(n).toLocaleString('es-MX');
+}
+
+function resumenPeriodo(pedidos) {
+  const r = { ventas: 0, pedidos: 0, unidades: 0, descuentos: 0 };
+  pedidos.forEach(p => {
+    r.ventas += numero(p.datos[C.total]);
+    r.pedidos += 1;
+    r.descuentos += numero(p.datos[C.descuento]);
+    p.productos.forEach(x => { r.unidades += numero(x.cantidad) || 1; });
+  });
+  r.ticket = r.pedidos ? r.ventas / r.pedidos : 0;
+  return r;
+}
+
+function variacion(actual, anterior) {
+  if (!anterior) return actual ? { texto: 'Nuevo', clase: 'sube' } : { texto: '—', clase: '' };
+  const v = ((actual - anterior) / anterior) * 100;
+  const signo = v > 0 ? '▲ ' : (v < 0 ? '▼ ' : '');
+  return { texto: signo + Math.abs(v).toFixed(0) + '% vs periodo anterior', clase: v > 0 ? 'sube' : (v < 0 ? 'baja' : '') };
+}
+
+function tarjetaKpi(titulo, valor, v) {
+  const t = crear('div', 'kpi');
+  t.appendChild(crear('span', 'kpi-titulo', titulo));
+  t.appendChild(crear('strong', 'kpi-valor', valor));
+  if (v) t.appendChild(crear('span', 'kpi-var ' + v.clase, v.texto));
+  return t;
+}
+
+function graficaBarras(puntos) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const ancho = 900;
+  const alto = 260;
+  const margen = { i: 56, d: 10, s: 12, b: 34 };
+  const max = Math.max(1, ...puntos.map(p => p.ventas));
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + ancho + ' ' + alto);
+  svg.setAttribute('class', 'grafica');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Ventas por periodo');
+  const util = alto - margen.s - margen.b;
+  for (let i = 0; i <= 4; i++) {
+    const y = margen.s + util - (util * i) / 4;
+    const linea = document.createElementNS(NS, 'line');
+    linea.setAttribute('x1', margen.i); linea.setAttribute('x2', ancho - margen.d);
+    linea.setAttribute('y1', y); linea.setAttribute('y2', y);
+    linea.setAttribute('class', 'g-linea');
+    svg.appendChild(linea);
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', margen.i - 8); t.setAttribute('y', y + 4);
+    t.setAttribute('text-anchor', 'end'); t.setAttribute('class', 'g-texto');
+    t.textContent = dineroCorto((max * i) / 4);
+    svg.appendChild(t);
+  }
+  const paso = (ancho - margen.i - margen.d) / puntos.length;
+  const cadaCuanto = Math.ceil(puntos.length / 12);
+  puntos.forEach((p, i) => {
+    const h = (p.ventas / max) * util;
+    const x = margen.i + i * paso + paso * 0.15;
+    const barra = document.createElementNS(NS, 'rect');
+    barra.setAttribute('x', x); barra.setAttribute('width', Math.max(2, paso * 0.7));
+    barra.setAttribute('y', margen.s + util - h); barra.setAttribute('height', h);
+    barra.setAttribute('class', 'g-barra');
+    const tip = document.createElementNS(NS, 'title');
+    tip.textContent = p.etiqueta + ': ' + dineroCorto(p.ventas) + ' · ' + p.pedidos + (p.pedidos === 1 ? ' pedido' : ' pedidos');
+    barra.appendChild(tip);
+    svg.appendChild(barra);
+    if (i % cadaCuanto === 0) {
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', x + paso * 0.35); t.setAttribute('y', alto - 12);
+      t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 'g-texto');
+      t.textContent = p.etiqueta;
+      svg.appendChild(t);
+    }
+  });
+  return svg;
+}
+
+function agruparPuntos(pedidos, desde, hasta) {
+  const dias = Math.max(1, Math.round((hasta - desde) / 86400000));
+  const modo = dias <= 45 ? 'dia' : (dias <= 200 ? 'semana' : 'mes');
+  const mapa = new Map();
+  const clave = f => {
+    const d = new Date(f.getFullYear(), f.getMonth(), f.getDate());
+    if (modo === 'semana') d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    if (modo === 'mes') d.setDate(1);
+    return d;
+  };
+  const etiqueta = d => modo === 'mes'
+    ? d.toLocaleDateString('es-MX', { month: 'short', year: '2-digit' })
+    : d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  const siguiente = d => {
+    const n = new Date(d);
+    if (modo === 'dia') n.setDate(n.getDate() + 1);
+    else if (modo === 'semana') n.setDate(n.getDate() + 7);
+    else n.setMonth(n.getMonth() + 1);
+    return n;
+  };
+  for (let d = clave(desde); d <= hasta; d = siguiente(d)) {
+    mapa.set(d.getTime(), { etiqueta: etiqueta(d), ventas: 0, pedidos: 0 });
+  }
+  pedidos.forEach(p => {
+    const k = clave(fechaDe(p)).getTime();
+    const punto = mapa.get(k);
+    if (punto) {
+      punto.ventas += numero(p.datos[C.total]);
+      punto.pedidos += 1;
+    }
+  });
+  return Array.from(mapa.values());
+}
+
+function listaBarras(titulo, filas, formato) {
+  const cont = crear('div', 'panel-stat');
+  cont.appendChild(crear('h3', '', titulo));
+  if (!filas.length) {
+    cont.appendChild(crear('p', 'stat-vacio', 'Sin datos en este periodo.'));
+    return cont;
+  }
+  const max = Math.max(...filas.map(f => f[1]));
+  filas.forEach(([nombre, valor]) => {
+    const fila = crear('div', 'stat-fila');
+    const cab = crear('div', 'stat-cab');
+    cab.appendChild(crear('span', 'stat-nombre', nombre));
+    cab.appendChild(crear('strong', '', formato ? formato(valor) : String(valor)));
+    fila.appendChild(cab);
+    const pista = crear('div', 'stat-pista');
+    const relleno = crear('div', 'stat-relleno');
+    relleno.style.width = Math.max(3, (valor / max) * 100) + '%';
+    pista.appendChild(relleno);
+    fila.appendChild(pista);
+    cont.appendChild(fila);
+  });
+  return cont;
+}
+
+function contar(pedidos, fn, usarVentas) {
+  const m = new Map();
+  pedidos.forEach(p => {
+    const k = fn(p);
+    if (!k) return;
+    m.set(k, (m.get(k) || 0) + (usarVentas ? numero(p.datos[C.total]) : 1));
+  });
+  return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
+}
+
+function dibujarEstadisticas() {
+  const cont = $('stats-cuerpo');
+  cont.innerHTML = '';
+  const dias = Number($('stats-periodo').value);
+  const ahora = new Date();
+  const finDia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), 23, 59, 59);
+  const conFecha = estado.datos.pedidos.filter(p => fechaDe(p));
+  const validos = conFecha.filter(p => !esSi(p.datos[C.cancelada]));
+  const cancelados = conFecha.filter(p => esSi(p.datos[C.cancelada]));
+
+  let desde;
+  if (dias === 0) {
+    desde = validos.length ? new Date(Math.min(...validos.map(p => fechaDe(p).getTime()))) : new Date(ahora);
+    desde = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate());
+  } else {
+    desde = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - dias + 1);
+  }
+
+  const enRango = (p, a, b) => { const f = fechaDe(p); return f >= a && f <= b; };
+  const actuales = validos.filter(p => enRango(p, desde, finDia));
+  const r = resumenPeriodo(actuales);
+
+  let ant = null;
+  if (dias) {
+    const hastaAnt = new Date(desde.getTime() - 1);
+    const desdeAnt = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate() - dias);
+    ant = resumenPeriodo(validos.filter(p => enRango(p, desdeAnt, hastaAnt)));
+  }
+
+  const kpis = crear('div', 'kpis');
+  kpis.appendChild(tarjetaKpi('Ventas', dineroCorto(r.ventas), ant && variacion(r.ventas, ant.ventas)));
+  kpis.appendChild(tarjetaKpi('Pedidos', String(r.pedidos), ant && variacion(r.pedidos, ant.pedidos)));
+  kpis.appendChild(tarjetaKpi('Ticket promedio', dineroCorto(r.ticket), ant && variacion(r.ticket, ant.ticket)));
+  kpis.appendChild(tarjetaKpi('Piezas vendidas', String(r.unidades), ant && variacion(r.unidades, ant.unidades)));
+  cont.appendChild(kpis);
+
+  const panelGrafica = crear('div', 'panel-stat panel-ancho');
+  panelGrafica.appendChild(crear('h3', '', 'Ventas en el tiempo'));
+  panelGrafica.appendChild(graficaBarras(agruparPuntos(actuales, desde, finDia)));
+  panelGrafica.appendChild(crear('p', 'stat-nota', 'Pasa el cursor o toca una barra para ver el monto y los pedidos.'));
+  cont.appendChild(panelGrafica);
+
+  const rejilla = crear('div', 'rejilla-stats');
+  const piezas = new Map();
+  actuales.forEach(p => p.productos.forEach(x => {
+    const n = String(x.nombre || '').trim();
+    if (n) piezas.set(n, (piezas.get(n) || 0) + (numero(x.cantidad) || 1));
+  }));
+  rejilla.appendChild(listaBarras('Productos más vendidos (piezas)', Array.from(piezas.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10)));
+  rejilla.appendChild(listaBarras('Pedidos por estatus', contar(actuales, p => p.datos[C.estatus] || 'Aceptado')));
+  rejilla.appendChild(listaBarras('Ventas por estado', contar(actuales, p => (esTienda(p) ? '' : String(p.datos[C.estado] || '').trim()), true).slice(0, 8), dineroCorto));
+  rejilla.appendChild(listaBarras('Envío a domicilio vs tienda', contar(actuales, p => (esTienda(p) ? 'Recoge en tienda' : 'Envío a domicilio'))));
+  rejilla.appendChild(listaBarras('Origen del pedido', contar(actuales, p => ({ espana: 'Se pide a España', mexico: 'Sale de México', sin: 'Sin origen' })[origenDe(p)])));
+  rejilla.appendChild(listaBarras('Códigos de descuento', contar(actuales, p => String(p.datos[C.codigo] || '').trim().toUpperCase())));
+  cont.appendChild(rejilla);
+
+  const periodoCanc = cancelados.filter(p => enRango(p, desde, finDia)).length;
+  const devoluciones = actuales.filter(p => String(p.datos[C.devolucion] || '').trim()).length;
+  const pie = crear('p', 'stat-nota', 'En este periodo: ' + periodoCanc + ' cancelados (no cuentan en las ventas) y ' + devoluciones + ' con devolución solicitada. Descuentos otorgados: ' + dineroCorto(r.descuentos) + '.');
+  cont.appendChild(pie);
+}
+
+function mostrarVista(vista) {
+  const stats = vista === 'stats';
+  $('vista-pedidos').classList.toggle('oculto', stats);
+  $('vista-stats').classList.toggle('oculto', !stats);
+  $('tab-pedidos').classList.toggle('activo', !stats);
+  $('tab-stats').classList.toggle('activo', stats);
+  if (stats && estado.datos) dibujarEstadisticas();
+}
+
 async function cargar(silencioso) {
   try {
     const datos = await llamar('admin-lista');
@@ -530,6 +760,7 @@ async function cargar(silencioso) {
     $('btn-accesos').classList.toggle('oculto', !datos.usuario.esPrincipal);
     $('pantalla-acceso').classList.add('oculto');
     $('app').classList.remove('oculto');
+    if (!$('vista-stats').classList.contains('oculto')) dibujarEstadisticas();
     if (!estado.abierto) dibujar();
     else dibujarResumen();
   } catch (error) {
@@ -624,6 +855,10 @@ $('filtro-origen').addEventListener('change', evento => {
   estado.filtros.origen = evento.target.value;
   if (estado.datos) dibujarLista();
 });
+
+$('tab-pedidos').addEventListener('click', () => mostrarVista('pedidos'));
+$('tab-stats').addEventListener('click', () => mostrarVista('stats'));
+$('stats-periodo').addEventListener('change', () => { if (estado.datos) dibujarEstadisticas(); });
 
 $('btn-nuevo').addEventListener('click', () => { if (estado.datos) abrirEdicion(null); });
 
