@@ -29,7 +29,7 @@ const $ = id => document.getElementById(id);
 
 const estado = {
   datos: null,
-  filtros: { texto: '', estatus: '', tipo: '', origen: '' },
+  filtros: { texto: '', estatus: '', fecha: '', tipo: '', origen: '' },
   abierto: null,
   temporizador: null
 };
@@ -109,7 +109,8 @@ function pedidosFiltrados() {
   const f = estado.filtros;
   const texto = sinAcentos(f.texto);
   return estado.datos.pedidos.filter(p => {
-    if (f.estatus && (p.datos[C.estatus] || 'Aceptado') !== f.estatus) return false;
+    if (f.estatus && sinAcentos(p.datos[C.estatus] || 'Aceptado') !== f.estatus) return false;
+    if (f.fecha && !enRangoFecha(p, f.fecha)) return false;
     if (f.tipo === 'tienda' && !esTienda(p)) return false;
     if (f.tipo === 'envio' && esTienda(p)) return false;
     if (f.origen && origenDe(p) !== f.origen) return false;
@@ -118,29 +119,64 @@ function pedidosFiltrados() {
   });
 }
 
+function enRangoFecha(pedido, rango) {
+  const f = fechaDe(pedido);
+  if (!f) return false;
+  const ahora = new Date();
+  let desde = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  if (rango === 'semana') desde.setDate(desde.getDate() - ((desde.getDay() + 6) % 7));
+  if (rango === 'mes') desde = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+  return f >= desde;
+}
+
+function nombresEstatus() {
+  const mapa = new Map();
+  estado.datos.estatus.forEach(n => mapa.set(sinAcentos(n), n));
+  estado.datos.pedidos.forEach(p => {
+    const n = p.datos[C.estatus] || 'Aceptado';
+    if (!mapa.has(sinAcentos(n))) mapa.set(sinAcentos(n), n);
+  });
+  return mapa;
+}
+
+function tarjetaResumen(titulo, valor, nota) {
+  const t = crear('div', 'resumen-item');
+  t.appendChild(crear('span', 'resumen-titulo', titulo));
+  t.appendChild(crear('strong', 'resumen-valor', valor));
+  if (nota) t.appendChild(crear('span', 'resumen-nota', nota));
+  return t;
+}
+
 function dibujarResumen() {
-  const cont = $('resumen');
-  cont.innerHTML = '';
+  const select = $('filtro-estatus');
   const conteos = {};
   estado.datos.pedidos.forEach(p => {
-    const e = p.datos[C.estatus] || 'Aceptado';
-    conteos[e] = (conteos[e] || 0) + 1;
+    const k = sinAcentos(p.datos[C.estatus] || 'Aceptado');
+    conteos[k] = (conteos[k] || 0) + 1;
   });
-
-  const nombres = Array.from(new Set(estado.datos.estatus.concat(Object.keys(conteos))));
-  const items = [['', 'Todos', estado.datos.pedidos.length]].concat(nombres.map(n => [n, n, conteos[n] || 0]));
-
-  items.forEach(([valor, etiqueta, cuenta]) => {
-    const chip = crear('button', 'chip' + (estado.filtros.estatus === valor ? ' activo' : ''));
-    chip.type = 'button';
-    chip.appendChild(crear('strong', '', String(cuenta)));
-    chip.appendChild(crear('span', '', etiqueta));
-    chip.addEventListener('click', () => {
-      estado.filtros.estatus = valor;
-      dibujar();
-    });
-    cont.appendChild(chip);
+  select.innerHTML = '';
+  const todos = crear('option', '', 'Todos los estatus');
+  todos.value = '';
+  select.appendChild(todos);
+  nombresEstatus().forEach((nombre, clave) => {
+    const o = crear('option', '', nombre + ' (' + (conteos[clave] || 0) + ')');
+    o.value = clave;
+    select.appendChild(o);
   });
+  select.value = estado.filtros.estatus;
+
+  const cont = $('resumen');
+  cont.innerHTML = '';
+  const filtrados = pedidosFiltrados();
+  const validos = filtrados.filter(p => !esSi(p.datos[C.cancelada]));
+  const total = validos.reduce((suma, p) => suma + numero(p.datos[C.total]), 0);
+  const porAtender = estado.datos.pedidos.filter(p => {
+    const k = sinAcentos(p.datos[C.estatus] || 'Aceptado');
+    return (k === 'aceptado' || k === 'en proceso') && !esSi(p.datos[C.cancelada]);
+  }).length;
+  cont.appendChild(tarjetaResumen('Pedidos', String(filtrados.length), 'con los filtros actuales'));
+  cont.appendChild(tarjetaResumen('Ventas', dineroCorto(total), 'sin contar cancelados'));
+  cont.appendChild(tarjetaResumen('Por atender', String(porAtender), 'Aceptado y En proceso'));
 }
 
 function dibujarLista() {
@@ -165,14 +201,25 @@ function dibujarLista() {
     cliente.appendChild(crear('span', 'fila-sub', esTienda(p) ? 'Recoge en tienda' : [d[C.ciudad], d[C.estado]].filter(Boolean).join(', ')));
     boton.appendChild(cliente);
 
-    const prod = crear('div', 'fila-prod fila-prod-col', productosTexto(p) || 'Sin productos');
+    const prod = crear('div', 'fila-prod fila-prod-col');
+    const fotos = crear('div', 'fila-fotos');
+    p.productos.filter(x => x.imagen).slice(0, 3).forEach(x => {
+      const foto = crear('img', 'fila-foto');
+      foto.src = x.imagen;
+      foto.alt = '';
+      foto.loading = 'lazy';
+      foto.addEventListener('error', () => foto.remove());
+      fotos.appendChild(foto);
+    });
+    if (fotos.childNodes.length) prod.appendChild(fotos);
+    prod.appendChild(crear('span', 'fila-prod-texto', productosTexto(p) || 'Sin productos'));
     boton.appendChild(prod);
 
     boton.appendChild(crear('div', 'fila-total', dinero(d[C.total])));
 
     const est = crear('div', 'fila-estado');
     est.appendChild(crear('span', 'pildora ' + claseEstatus(d[C.estatus] || 'Aceptado'), d[C.estatus] || 'Aceptado'));
-    const etiquetas = crear('div');
+    const etiquetas = crear('div', 'fila-etiquetas');
     if (esSi(d[C.cancelada])) etiquetas.appendChild(crear('span', 'etiqueta alerta', 'Cancelado'));
     if (String(d[C.devolucion] || '').trim()) etiquetas.appendChild(crear('span', 'etiqueta alerta', 'Devolución'));
     const o = origenDe(p);
@@ -187,6 +234,12 @@ function dibujarLista() {
 }
 
 function dibujar() {
+  dibujarResumen();
+  dibujarLista();
+}
+
+function aplicarFiltros() {
+  if (!estado.datos) return;
   dibujarResumen();
   dibujarLista();
 }
@@ -737,7 +790,7 @@ function dibujarEstadisticas() {
     if (n) piezas.set(n, (piezas.get(n) || 0) + (numero(x.cantidad) || 1));
   }));
   rejilla.appendChild(listaBarras('Productos más vendidos (piezas)', Array.from(piezas.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10)));
-  rejilla.appendChild(listaBarras('Pedidos por estatus', contar(actuales, p => p.datos[C.estatus] || 'Aceptado')));
+  rejilla.appendChild(listaBarras('Pedidos por estatus', contar(actuales, p => nombresEstatus().get(sinAcentos(p.datos[C.estatus] || 'Aceptado')))));
   rejilla.appendChild(listaBarras('Ventas por estado', contar(actuales, p => (esTienda(p) ? '' : String(p.datos[C.estado] || '').trim()), true).slice(0, 8), dineroCorto));
   rejilla.appendChild(listaBarras('Envío a domicilio vs tienda', contar(actuales, p => (esTienda(p) ? 'Recoge en tienda' : 'Envío a domicilio'))));
   rejilla.appendChild(listaBarras('Origen del pedido', contar(actuales, p => ({ espana: 'Se pide a España', mexico: 'Sale de México', sin: 'Sin origen' })[origenDe(p)])));
@@ -853,22 +906,28 @@ $('btn-actualizar').addEventListener('click', async () => {
 
 $('buscar').addEventListener('input', evento => {
   estado.filtros.texto = evento.target.value;
-  if (estado.datos) dibujarLista();
+  aplicarFiltros();
+});
+$('filtro-estatus').addEventListener('change', evento => {
+  estado.filtros.estatus = evento.target.value;
+  aplicarFiltros();
+});
+$('filtro-fecha').addEventListener('change', evento => {
+  estado.filtros.fecha = evento.target.value;
+  aplicarFiltros();
 });
 $('filtro-tipo').addEventListener('change', evento => {
   estado.filtros.tipo = evento.target.value;
-  if (estado.datos) dibujarLista();
+  aplicarFiltros();
 });
 $('filtro-origen').addEventListener('change', evento => {
   estado.filtros.origen = evento.target.value;
-  if (estado.datos) dibujarLista();
+  aplicarFiltros();
 });
 
 $('tab-pedidos').addEventListener('click', () => mostrarVista('pedidos'));
 $('tab-stats').addEventListener('click', () => mostrarVista('stats'));
 $('stats-periodo').addEventListener('change', () => { if (estado.datos) dibujarEstadisticas(); });
-
-$('btn-nuevo').addEventListener('click', () => { if (estado.datos) abrirEdicion(null); });
 
 $('cerrar-detalle').addEventListener('click', cerrarDetalle);
 $('fondo').addEventListener('click', cerrarDetalle);

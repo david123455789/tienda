@@ -28,7 +28,6 @@
       <span class="barra-titulo">Pedidos</span>
     </div>
     <div class="barra-acciones">
-      <button id="btn-nuevo" type="button" class="btn-principal">Nuevo pedido</button>
       <button id="btn-actualizar" type="button" class="btn-claro">Actualizar</button>
       <button id="btn-accesos" type="button" class="btn-claro oculto">Accesos</button>
       <span id="barra-usuario" class="barra-usuario"></span>
@@ -60,6 +59,13 @@
 
     <div class="filtros">
       <input id="buscar" type="search" placeholder="Buscar por pedido, cliente, correo, teléfono o producto" autocomplete="off">
+      <select id="filtro-estatus" aria-label="Estatus"></select>
+      <select id="filtro-fecha" aria-label="Fecha">
+        <option value="">Todas las fechas</option>
+        <option value="hoy">Hoy</option>
+        <option value="semana">Esta semana</option>
+        <option value="mes">Este mes</option>
+      </select>
       <select id="filtro-tipo" aria-label="Tipo de entrega">
         <option value="">Envío y tienda</option>
         <option value="envio">Envío a domicilio</option>
