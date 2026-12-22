@@ -1947,6 +1947,15 @@ async function cargarDireccionesGuardadasCheckout() {
   }
 }
 
+function separarNombre(direccion) {
+  if (direccion.nombrePila !== undefined || direccion.apellidos !== undefined) {
+    return { nombre: direccion.nombrePila || '', apellidos: direccion.apellidos || '' };
+  }
+
+  const partes = String(direccion.nombre || '').trim().split(/\s+/);
+  return { nombre: partes[0] || '', apellidos: partes.slice(1).join(' ') };
+}
+
 function aplicarDireccionGuardadaCheckout(id) {
   const campoGuardar = document.getElementById('checkout-guardar-direccion');
 
@@ -1959,7 +1968,9 @@ function aplicarDireccionGuardadaCheckout(id) {
   if (!direccion) return;
 
   const campos = {
-    'checkout-nombre': direccion.nombre,
+    'checkout-nombre': separarNombre(direccion).nombre,
+    'checkout-apellidos': separarNombre(direccion).apellidos,
+    'checkout-referencia': direccion.referencia,
     'checkout-cp': direccion.cp,
     'checkout-calle': direccion.calle,
     'checkout-numero': direccion.numero,
@@ -1990,7 +2001,10 @@ async function guardarDireccionDesdeCheckout() {
   if (!direccion) return;
 
   try {
-    await window.guardarDireccionFirestore(direccion);
+    await window.guardarDireccionFirestore(Object.assign({}, direccion, {
+      nombrePila: document.getElementById('checkout-nombre').value.trim(),
+      apellidos: document.getElementById('checkout-apellidos').value.trim()
+    }));
   } catch (error) {
     console.error('No se pudo guardar la dirección desde el checkout:', error);
   }
@@ -2036,14 +2050,16 @@ async function buscarDatosPorCPCheckout() {
 
 function obtenerDireccionCheckout() {
   const campos = {
-    nombre: document.getElementById('checkout-nombre'),
+    nombrePila: document.getElementById('checkout-nombre'),
+    apellidos: document.getElementById('checkout-apellidos'),
     cp: document.getElementById('checkout-cp'),
     calle: document.getElementById('checkout-calle'),
     numero: document.getElementById('checkout-numero'),
     colonia: document.getElementById('checkout-colonia'),
     ciudad: document.getElementById('checkout-ciudad'),
     estado: document.getElementById('checkout-estado'),
-    telefono: document.getElementById('checkout-telefono')
+    telefono: document.getElementById('checkout-telefono'),
+    referencia: document.getElementById('checkout-referencia')
   };
 
   const direccion = {};
@@ -2051,7 +2067,7 @@ function obtenerDireccionCheckout() {
   const soloDatos = tipoEntrega === 'tienda';
 
   Object.entries(campos).forEach(([clave, input]) => {
-    const aplica = !soloDatos || clave === 'nombre' || clave === 'telefono';
+    const aplica = !soloDatos || clave === 'nombrePila' || clave === 'apellidos' || clave === 'telefono';
     const valor = input && aplica ? input.value.trim() : '';
     direccion[clave] = valor;
 
@@ -2064,6 +2080,10 @@ function obtenerDireccionCheckout() {
     faltante.focus();
     return null;
   }
+
+  direccion.nombre = [direccion.nombrePila, direccion.apellidos].filter(Boolean).join(' ');
+  delete direccion.nombrePila;
+  delete direccion.apellidos;
 
   return direccion;
 }
@@ -3086,15 +3106,21 @@ async function obtenerDirecciones() {
 async function guardarNuevaDireccion() {
   if (!window.usuarioActual || typeof window.guardarDireccionFirestore !== 'function') return;
 
+  const nombrePila = document.getElementById('dir-nombre').value.trim();
+  const apellidos = document.getElementById('dir-apellidos').value.trim();
+
   const direccion = {
-    nombre: document.getElementById('dir-nombre').value.trim(),
+    nombre: [nombrePila, apellidos].filter(Boolean).join(' '),
+    nombrePila,
+    apellidos,
     calle: document.getElementById('dir-calle').value.trim(),
     numero: document.getElementById('dir-numero').value.trim(),
     colonia: document.getElementById('dir-colonia').value.trim(),
     ciudad: document.getElementById('dir-ciudad').value.trim(),
     estado: document.getElementById('dir-estado').value.trim(),
     cp: document.getElementById('dir-cp').value.trim(),
-    telefono: document.getElementById('dir-telefono').value.trim()
+    telefono: document.getElementById('dir-telefono').value.trim(),
+    referencia: document.getElementById('dir-referencia').value.trim()
   };
 
   try {
@@ -4456,7 +4482,7 @@ async function confirmarStripeSiAplica() {
   if (cancelar) cancelar.addEventListener('click', cerrarPanelStripe);
 })();
 
-const camposRequeridosSoloEnvio = ['checkout-cp', 'checkout-calle', 'checkout-ciudad', 'checkout-estado'];
+const camposRequeridosSoloEnvio = ['checkout-cp', 'checkout-calle', 'checkout-numero', 'checkout-colonia', 'checkout-ciudad', 'checkout-estado'];
 
 function aplicarTipoEntrega(tipo) {
   tipoEntrega = tipo === 'tienda' ? 'tienda' : 'envio';

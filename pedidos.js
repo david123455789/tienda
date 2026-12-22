@@ -22,7 +22,7 @@ const proveedor = new GoogleAuthProvider();
 const C = {
   id: 0, nombre: 1, correo: 2, telefono: 3, calle: 4, numero: 5, colonia: 6, ciudad: 7, cp: 8, estado: 9,
   estatus: 10, devolucion: 11, razon: 12, estatusDev: 13, subtotal: 14, envio: 15, total: 16,
-  fecha: 17, cancelada: 18, tipo: 19, codigo: 20, descuento: 21, origen: 22
+  fecha: 17, cancelada: 18, tipo: 19, codigo: 20, descuento: 21, origen: 22, referencia: 23
 };
 
 const $ = id => document.getElementById(id);
@@ -308,8 +308,8 @@ function abrirDetalle(pedido) {
 
   const actual = d[C.estatus] || 'Aceptado';
   const selEstatus = campo('Estatus del pedido', estado.datos.estatus, actual, 'select-estatus');
-  const selDev = campo('Devolución solicitada', ['', 'Sí'], d[C.devolucion] || '', 'select-dev');
   const selEstDev = campo('Estatus de la devolución', ['', 'Devolución en proceso', 'Devolución aceptada', 'Devolución completada'], d[C.estatusDev] || '', 'select-estdev');
+  const selCancelada = campo('Pedido cancelado', ['', 'Sí'], esSi(d[C.cancelada]) ? (d[C.cancelada] || 'Sí') : '', 'select-cancelada');
 
   const etiquetaAviso = crear('label', 'aviso-correo');
   const casilla = crear('input');
@@ -323,7 +323,7 @@ function abrirDetalle(pedido) {
 
   const guardar = crear('button', 'btn-principal', 'Guardar cambios');
   guardar.type = 'button';
-  guardar.addEventListener('click', () => guardarGestion(pedido, { estatus: selEstatus.value, dev: selDev.value, estDev: selEstDev.value }, casilla.checked, guardar));
+  guardar.addEventListener('click', () => guardarGestion(pedido, { estatus: selEstatus.value, estDev: selEstDev.value, cancelada: selCancelada.value }, casilla.checked, guardar));
   caja.appendChild(guardar);
   control.appendChild(caja);
   cuerpo.appendChild(control);
@@ -344,7 +344,8 @@ function abrirDetalle(pedido) {
     tienda ? null : dato('Colonia', d[C.colonia]),
     tienda ? null : dato('Ciudad', d[C.ciudad]),
     tienda ? null : dato('Código postal', d[C.cp]),
-    tienda ? null : dato('Estado', d[C.estado])
+    tienda ? null : dato('Estado', d[C.estado]),
+    tienda ? null : dato('Referencias', d[C.referencia])
   ]);
   if (entrega) cuerpo.appendChild(entrega);
 
@@ -413,8 +414,8 @@ async function guardarGestion(pedido, valores, avisar, boton) {
   const d = pedido.datos;
   const campos = {};
   if (valores.estatus !== (d[C.estatus] || 'Aceptado')) campos[C.estatus] = valores.estatus;
-  if (valores.dev !== (d[C.devolucion] || '')) campos[C.devolucion] = valores.dev;
   if (valores.estDev !== (d[C.estatusDev] || '')) campos[C.estatusDev] = valores.estDev;
+  if (valores.cancelada !== (esSi(d[C.cancelada]) ? (d[C.cancelada] || 'Sí') : '')) campos[C.cancelada] = valores.cancelada;
   if (!Object.keys(campos).length) {
     mostrarAviso('No hay cambios que guardar.');
     return;

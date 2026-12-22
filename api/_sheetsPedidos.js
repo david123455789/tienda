@@ -213,7 +213,7 @@ async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, produc
   const descuento = Math.min(Number(descuentoPedido) || 0, subtotal);
   const subtotalCobrado = Number((subtotal - descuento).toFixed(2));
 
-  await agregarFilasConSeparador('Envio', [[
+  const resultadoEnvio = await agregarFilasConSeparador('Envio', [[
     idEnvio,
     nombre || '',
     correo || '',
@@ -235,6 +235,13 @@ async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, produc
     codigo || '',          
     descuento || ''        
   ]]);
+
+  const referencia = String(direccion && direccion.referencia ? direccion.referencia : '').trim().slice(0, 120);
+  const filaEnvio = String((resultadoEnvio && resultadoEnvio.updatedRange) || '').match(/!A(\d+)/);
+
+  if (referencia && filaEnvio) {
+    await actualizarCeldas(`Envio!X${filaEnvio[1]}`, [[referencia]]);
+  }
 
   const filasProducto = (productos || []).map(producto => [
     idEnvio,

@@ -534,18 +534,22 @@
         </div>
 
         <form id="form-checkout-direccion" class="form-direccion">
-          <input type="text" id="checkout-nombre" placeholder="Nombre completo" required>
+          <div class="tarjeta-fila">
+            <input type="text" id="checkout-nombre" placeholder="Nombre(s)" autocomplete="given-name" required>
+            <input type="text" id="checkout-apellidos" placeholder="Apellidos" autocomplete="family-name" required>
+          </div>
           <input type="text" id="checkout-cp" class="solo-envio" placeholder="Código postal" inputmode="numeric" maxlength="5" required>
           <p id="checkout-cp-estado" class="dir-cp-estado solo-envio"></p>
           <div class="tarjeta-fila solo-envio">
             <input type="text" id="checkout-calle" placeholder="Calle" required>
-            <input type="text" id="checkout-numero" placeholder="Número">
+            <input type="text" id="checkout-numero" class="solo-envio" placeholder="Número" required>
           </div>
-          <input type="text" id="checkout-colonia" class="solo-envio" list="checkout-colonias-lista" placeholder="Colonia" autocomplete="off">
+          <input type="text" id="checkout-colonia" class="solo-envio" list="checkout-colonias-lista" placeholder="Colonia" autocomplete="off" required>
           <datalist id="checkout-colonias-lista"></datalist>
           <input type="text" id="checkout-ciudad" class="solo-envio" placeholder="Ciudad" required>
           <input type="text" id="checkout-estado" class="solo-envio" placeholder="Estado" required>
           <input type="tel" id="checkout-telefono" placeholder="Teléfono" required>
+          <input type="text" id="checkout-referencia" class="solo-envio" placeholder="Referencias (opcional)" maxlength="120">
 
           <label class="checkout-guardar-direccion solo-envio">
             <input type="checkbox" id="checkout-guardar-direccion">
@@ -676,20 +680,24 @@
 
           <form id="form-direccion" class="form-direccion">
             <h3>Agregar dirección</h3>
-            <input type="text" id="dir-nombre" placeholder="Nombre completo" required>
+            <div class="tarjeta-fila">
+              <input type="text" id="dir-nombre" placeholder="Nombre(s)" required>
+              <input type="text" id="dir-apellidos" placeholder="Apellidos" required>
+            </div>
 
             <input type="text" id="dir-cp" placeholder="Código postal" inputmode="numeric" maxlength="5" required>
             <p id="dir-cp-estado" class="dir-cp-estado"></p>
 
             <div class="tarjeta-fila">
               <input type="text" id="dir-calle" placeholder="Calle" required>
-              <input type="text" id="dir-numero" placeholder="Número">
+              <input type="text" id="dir-numero" placeholder="Número" required>
             </div>
-            <input type="text" id="dir-colonia" list="dir-colonias-lista" placeholder="Colonia" autocomplete="off">
+            <input type="text" id="dir-colonia" list="dir-colonias-lista" placeholder="Colonia" autocomplete="off" required>
             <datalist id="dir-colonias-lista"></datalist>
             <input type="text" id="dir-ciudad" placeholder="Ciudad" required>
             <input type="text" id="dir-estado" placeholder="Estado" required>
-            <input type="tel" id="dir-telefono" placeholder="Teléfono">
+            <input type="tel" id="dir-telefono" placeholder="Teléfono" required>
+            <input type="text" id="dir-referencia" placeholder="Referencias (opcional)" maxlength="120">
 
             <button type="submit" class="auth-principal">Guardar dirección</button>
           </form>

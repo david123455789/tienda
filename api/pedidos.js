@@ -351,8 +351,8 @@ async function adminGuardar(req, res) {
 
   const indices = Object.keys(campos).map(Number);
 
-  if (indices.some(i => ![COL_ENVIO.estatus, COL_ENVIO.devolucion, COL_ENVIO.estatusDev].includes(i))) {
-    return res.status(400).json({ error: 'Solo se pueden cambiar el estatus y la devolución.' });
+  if (indices.some(i => ![COL_ENVIO.estatus, COL_ENVIO.estatusDev, COL_ENVIO.cancelada].includes(i))) {
+    return res.status(400).json({ error: 'Solo se pueden cambiar el estatus, el estatus de devolución y la cancelación.' });
   }
 
   const ultima = letraColumna(MAX_COLUMNAS_ENVIO - 1);

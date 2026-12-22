@@ -103,6 +103,7 @@ function correoTienda(pedido) {
       ${fila('Teléfono', esc(pedido.telefono))}
       ${fila('Entrega', pedido.tipo === 'tienda' ? '<strong>Recoge en tienda</strong>' : 'Envío a domicilio')}
       ${pedido.tipo === 'tienda' ? '' : fila('Dirección', direccion)}
+      ${pedido.tipo === 'tienda' || !d.referencia ? '' : fila('Referencias', esc(d.referencia))}
     </table>
     ${tablaProductos(pedido.productos)}
     ${totales(pedido)}
