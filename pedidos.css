@@ -80,6 +80,9 @@ h1,h2,h3,p{margin:0;}
 .dato a{color:inherit;}
 .producto{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(31,31,31,0.07);}
 .producto:last-child{border-bottom:0;}
+.producto{align-items:center;}
+.producto-foto{width:64px;height:64px;object-fit:cover;background:var(--pearl);border:1px solid var(--borde);flex:none;}
+.producto-info{flex:1;min-width:0;}
 .producto small{display:block;color:var(--saddle);font-size:13px;}
 .estatus-control{display:flex;flex-direction:column;gap:12px;}
 .estatus-control select{width:100%;padding:12px 14px;border:1px solid var(--borde);background:#fff;border-radius:0;}

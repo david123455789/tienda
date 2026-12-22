@@ -1,6 +1,7 @@
 const { obtenerUsuarioDesdeToken, obtenerFirestoreAdmin } = require('./_firebaseAdmin');
 const { leerFilas, actualizarCeldas, limpiarRango, agregarFilasConSeparador, generarIdEnvio, fechaPedido } = require('./_sheetsPedidos');
 const { enviarCorreoEstatus } = require('./_correo');
+const { cargarCatalogo, normalizar } = require('./_catalogo');
 const crypto = require('crypto');
 
 const ORIGENES_PERMITIDOS = [
@@ -209,8 +210,37 @@ function productosDePedido(filasProducto, idEnvio) {
     }));
 }
 
+async function mapaImagenes() {
+  try {
+    const { productos, variantes } = await cargarCatalogo();
+    const mapa = new Map();
+    productos.forEach(p => {
+      const clave = normalizar(p.nombre);
+      if (!clave) return;
+      mapa.set(clave, { imagen: p.imagen_url || '', colores: {}, slug: p.slug });
+    });
+    const porSlug = new Map(Array.from(mapa.values()).map(m => [m.slug, m]));
+    variantes.forEach(v => {
+      const m = porSlug.get(v.producto_slug);
+      if (!m || !v.color) return;
+      const color = normalizar(v.color);
+      if (v.imagen_url && !m.colores[color]) m.colores[color] = v.imagen_url;
+      if (!m.imagen && v.imagen_url) m.imagen = v.imagen_url;
+    });
+    return mapa;
+  } catch (error) {
+    return new Map();
+  }
+}
+
+function imagenDeProducto(mapa, p) {
+  const m = mapa.get(normalizar(p.nombre));
+  if (!m) return '';
+  return m.colores[normalizar(p.color)] || m.imagen || '';
+}
+
 async function adminListar(res, admin) {
-  const [filasEnvio, filasProducto] = await Promise.all([leerFilas('Envio'), leerFilas('Producto')]);
+  const [filasEnvio, filasProducto, imagenes] = await Promise.all([leerFilas('Envio'), leerFilas('Producto'), mapaImagenes()]);
   const encabezados = (filasEnvio[0] || []).map(t => String(t || '').trim());
   const productosPorPedido = {};
 
@@ -227,6 +257,8 @@ async function adminListar(res, admin) {
       grip: f[COL_PRODUCTO.grip] || '',
       belt: f[COL_PRODUCTO.belt] || ''
     });
+    const ultimo = productosPorPedido[id][productosPorPedido[id].length - 1];
+    ultimo.imagen = imagenDeProducto(imagenes, ultimo);
   });
 
   const pedidos = [];

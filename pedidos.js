@@ -295,7 +295,15 @@ function abrirDetalle(pedido) {
   if (!pedido.productos.length) cajaProd.appendChild(crear('p', '', 'Sin productos registrados.'));
   pedido.productos.forEach(p => {
     const fila = crear('div', 'producto');
-    const izq = crear('div');
+    if (p.imagen) {
+      const foto = crear('img', 'producto-foto');
+      foto.src = p.imagen;
+      foto.alt = '';
+      foto.loading = 'lazy';
+      foto.addEventListener('error', () => foto.remove());
+      fila.appendChild(foto);
+    }
+    const izq = crear('div', 'producto-info');
     izq.appendChild(crear('strong', '', p.nombre));
     const det = [p.color, p.talla ? 'Talla ' + p.talla : '', p.grip ? 'Grip ' + p.grip : '', p.belt ? 'Hebilla ' + p.belt : ''].filter(Boolean).join(' · ');
     if (det) izq.appendChild(crear('small', '', det));

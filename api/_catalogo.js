@@ -280,4 +280,4 @@ async function validarProductos(productosCliente, tipoEntrega) {
   };
 }
 
-module.exports = { validarProductos, parsearCsv, COSTO_ENVIO, ENVIO_GRATIS_DESDE, calcularEnvio, normalizarTipoEntrega };
+module.exports = { cargarCatalogo, normalizar, validarProductos, parsearCsv, COSTO_ENVIO, ENVIO_GRATIS_DESDE, calcularEnvio, normalizarTipoEntrega };
