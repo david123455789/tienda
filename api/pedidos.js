@@ -1,5 +1,5 @@
 const { obtenerUsuarioDesdeToken, obtenerFirestoreAdmin } = require('./_firebaseAdmin');
-const { leerFilas, actualizarCeldas } = require('./_sheetsPedidos');
+const { leerFilas, actualizarCeldas, limpiarRango, agregarFilasConSeparador, generarIdEnvio, fechaPedido } = require('./_sheetsPedidos');
 const { enviarCorreoEstatus } = require('./_correo');
 const crypto = require('crypto');
 
@@ -219,6 +219,7 @@ async function adminListar(res, admin) {
     if (i === 0 || !id) return;
     if (!productosPorPedido[id]) productosPorPedido[id] = [];
     productosPorPedido[id].push({
+      fila: i + 1,
       nombre: f[COL_PRODUCTO.nombre] || '',
       cantidad: f[COL_PRODUCTO.cantidad] || 1,
       talla: f[COL_PRODUCTO.talla] || '',
@@ -291,6 +292,154 @@ async function adminCambiarEstatus(req, res) {
   return res.status(200).json({ ok: true, enviado });
 }
 
+const MAX_COLUMNAS_ENVIO = 60;
+
+function limpiarTexto(valor) {
+  return String(valor === undefined || valor === null ? '' : valor).slice(0, 600);
+}
+
+function letraColumna(indice) {
+  let n = indice + 1;
+  let letra = '';
+  while (n > 0) {
+    const resto = (n - 1) % 26;
+    letra = String.fromCharCode(65 + resto) + letra;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letra;
+}
+
+function filaProductoDesde(p) {
+  return [
+    limpiarTexto(p.nombre),
+    Math.max(1, Number(p.cantidad) || 1),
+    limpiarTexto(p.talla),
+    limpiarTexto(p.color),
+    limpiarTexto(p.grip),
+    limpiarTexto(p.belt)
+  ];
+}
+
+async function adminGuardar(req, res) {
+  const { idEnvio, fila, campos, avisar } = leerCuerpo(req);
+  const numeroFila = Number(fila);
+
+  if (!idEnvio || !Number.isInteger(numeroFila) || numeroFila < 2 || !campos || typeof campos !== 'object') {
+    return res.status(400).json({ error: 'Datos no válidos.' });
+  }
+
+  const indices = Object.keys(campos).map(Number);
+
+  if (indices.some(i => !Number.isInteger(i) || i < 1 || i >= MAX_COLUMNAS_ENVIO)) {
+    return res.status(400).json({ error: 'Hay una columna no válida.' });
+  }
+
+  const ultima = letraColumna(MAX_COLUMNAS_ENVIO - 1);
+  const actual = (await leerFilas(`Envio!A${numeroFila}:${ultima}${numeroFila}`))[0] || [];
+
+  if (String(actual[COL_ENVIO.id] || '').trim() !== idEnvio) {
+    return res.status(409).json({ error: 'El pedido cambió de lugar en el Sheet. Actualiza la lista e intenta de nuevo.' });
+  }
+
+  const cambios = indices.filter(i => limpiarTexto(campos[i]) !== String(actual[i] === undefined ? '' : actual[i]));
+
+  await Promise.all(cambios.map(i => actualizarCeldas(`Envio!${letraColumna(i)}${numeroFila}`, [[limpiarTexto(campos[i])]])));
+
+  let enviado = false;
+  const nuevoEstatus = limpiarTexto(campos[COL_ENVIO.estatus]).trim();
+
+  if (avisar && cambios.includes(COL_ENVIO.estatus) && nuevoEstatus) {
+    const filasProducto = await leerFilas('Producto');
+    const valor = i => (cambios.includes(i) ? limpiarTexto(campos[i]) : String(actual[i] || '')).trim();
+
+    try {
+      enviado = await enviarCorreoEstatus({
+        idEnvio,
+        nombre: valor(COL_ENVIO.nombre),
+        correo: valor(COL_ENVIO.correo),
+        estatus: nuevoEstatus,
+        tipo: valor(COL_ENVIO.tipo).toLowerCase() === 'tienda' ? 'tienda' : 'envio',
+        productos: productosDePedido(filasProducto, idEnvio)
+      });
+    } catch (error) {
+      console.error('No se pudo enviar el correo de estatus:', error);
+    }
+  }
+
+  return res.status(200).json({ ok: true, cambios: cambios.length, enviado });
+}
+
+async function adminProductos(req, res) {
+  const { idEnvio, cambios, nuevos, eliminar } = leerCuerpo(req);
+
+  if (!idEnvio) {
+    return res.status(400).json({ error: 'Falta el pedido.' });
+  }
+
+  const filas = await leerFilas('Producto');
+  const pertenece = numero => {
+    const fila = filas[numero - 1];
+    return Number.isInteger(numero) && numero >= 2 && fila && String(fila[COL_PRODUCTO.idEnvio] || '').trim() === idEnvio;
+  };
+
+  const lista = valor => (Array.isArray(valor) ? valor : []);
+  const mensajeDesfase = 'Los productos cambiaron de lugar en el Sheet. Actualiza la lista e intenta de nuevo.';
+
+  for (const c of lista(cambios)) {
+    if (!pertenece(Number(c.fila))) return res.status(409).json({ error: mensajeDesfase });
+  }
+  for (const f of lista(eliminar)) {
+    if (!pertenece(Number(f))) return res.status(409).json({ error: mensajeDesfase });
+  }
+
+  await Promise.all(lista(cambios).map(c => actualizarCeldas(`Producto!B${Number(c.fila)}:G${Number(c.fila)}`, [filaProductoDesde(c)])));
+  await Promise.all(lista(eliminar).map(f => limpiarRango(`Producto!A${Number(f)}:G${Number(f)}`)));
+
+  const filasNuevas = lista(nuevos).filter(p => limpiarTexto(p.nombre).trim()).map(p => [idEnvio].concat(filaProductoDesde(p)));
+
+  if (filasNuevas.length) {
+    await agregarFilasConSeparador('Producto', filasNuevas);
+  }
+
+  return res.status(200).json({ ok: true });
+}
+
+async function adminNuevo(req, res) {
+  const { campos, productos } = leerCuerpo(req);
+
+  if (!campos || typeof campos !== 'object' || !limpiarTexto(campos[COL_ENVIO.nombre]).trim()) {
+    return res.status(400).json({ error: 'Escribe al menos el nombre del cliente.' });
+  }
+
+  const idEnvio = generarIdEnvio();
+  const fila = new Array(MAX_COLUMNAS_ENVIO).fill('');
+  let largo = COL_ENVIO.origen + 1;
+
+  Object.keys(campos).map(Number).forEach(i => {
+    if (Number.isInteger(i) && i >= 1 && i < MAX_COLUMNAS_ENVIO) {
+      fila[i] = limpiarTexto(campos[i]);
+      largo = Math.max(largo, i + 1);
+    }
+  });
+
+  fila[COL_ENVIO.id] = idEnvio;
+  if (!String(fila[COL_ENVIO.estatus]).trim()) fila[COL_ENVIO.estatus] = 'Aceptado';
+  if (!String(fila[COL_ENVIO.fecha]).trim()) fila[COL_ENVIO.fecha] = fechaPedido();
+  if (!String(fila[COL_ENVIO.tipo]).trim()) fila[COL_ENVIO.tipo] = 'Envio';
+
+  await agregarFilasConSeparador('Envio', [fila.slice(0, largo)]);
+
+  const filasProducto = (Array.isArray(productos) ? productos : [])
+    .filter(p => limpiarTexto(p.nombre).trim())
+    .map(p => [idEnvio].concat(filaProductoDesde(p)));
+
+  if (filasProducto.length) {
+    await agregarFilasConSeparador('Producto', filasProducto);
+  }
+
+  return res.status(200).json({ ok: true, idEnvio });
+}
+
 async function adminAccesos(req, res, admin) {
   if (!admin.esPrincipal) {
     return res.status(403).json({ error: 'Solo el administrador principal puede cambiar accesos.' });
@@ -330,6 +479,9 @@ async function manejarAdmin(req, res, accion) {
 
     if (accion === 'admin-lista' && req.method === 'GET') return await adminListar(res, admin);
     if (accion === 'admin-estatus' && req.method === 'POST') return await adminCambiarEstatus(req, res);
+    if (accion === 'admin-guardar' && req.method === 'POST') return await adminGuardar(req, res);
+    if (accion === 'admin-productos' && req.method === 'POST') return await adminProductos(req, res);
+    if (accion === 'admin-nuevo' && req.method === 'POST') return await adminNuevo(req, res);
     if (accion === 'admin-accesos') return await adminAccesos(req, res, admin);
 
     return res.status(404).json({ error: 'Acción no encontrada.' });

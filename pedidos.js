@@ -264,6 +264,11 @@ function abrirDetalle(pedido) {
   control.appendChild(caja);
   cuerpo.appendChild(control);
 
+  const editar = crear('button', 'btn-claro btn-editar', 'Editar pedido completo');
+  editar.type = 'button';
+  editar.addEventListener('click', () => abrirEdicion(pedido));
+  cuerpo.appendChild(editar);
+
   const tienda = esTienda(pedido);
   const cliente = bloque('Cliente', [
     dato('Nombre', d[C.nombre]),
@@ -355,6 +360,164 @@ async function guardarEstatus(pedido, nuevo, avisar, boton) {
     mostrarAviso(error.message);
     boton.disabled = false;
     boton.textContent = 'Guardar estatus';
+  }
+}
+
+const OPCIONES = {
+  [C.tipo]: ['Envio', 'Tienda'],
+  [C.cancelada]: ['', 'Sí'],
+  [C.devolucion]: ['', 'Sí'],
+  [C.estatusDev]: ['', 'Devolución en proceso', 'Devolución aceptada', 'Devolución completada'],
+  [C.origen]: ['', 'México', 'España']
+};
+
+function campoEdicion(indice, etiqueta, valor) {
+  const cont = crear('label', 'campo-edicion');
+  cont.appendChild(crear('span', '', etiqueta));
+  let control;
+  if (indice === C.estatus || OPCIONES[indice]) {
+    control = crear('select');
+    const base = indice === C.estatus ? estado.datos.estatus : OPCIONES[indice];
+    Array.from(new Set(base.concat(valor ? [valor] : []))).forEach(op => {
+      const o = crear('option', '', op || '—');
+      o.value = op;
+      if (op === valor) o.selected = true;
+      control.appendChild(o);
+    });
+  } else {
+    control = crear('input');
+    control.type = 'text';
+    control.value = valor;
+  }
+  control.dataset.col = indice;
+  cont.appendChild(control);
+  return cont;
+}
+
+function filaProductoEdicion(p) {
+  const fila = crear('div', 'prod-edicion');
+  if (p.fila) fila.dataset.fila = p.fila;
+  [['nombre', 'Producto'], ['cantidad', 'Cant.'], ['talla', 'Talla'], ['color', 'Color'], ['grip', 'Grip'], ['belt', 'Belt']].forEach(([clave, etiqueta]) => {
+    const input = crear('input');
+    input.type = clave === 'cantidad' ? 'number' : 'text';
+    if (clave === 'cantidad') input.min = '1';
+    input.placeholder = etiqueta;
+    input.title = etiqueta;
+    input.dataset.clave = clave;
+    input.value = p[clave] === undefined ? '' : p[clave];
+    fila.appendChild(input);
+  });
+  const quitar = crear('button', 'btn-quitar', '✕');
+  quitar.type = 'button';
+  quitar.title = 'Quitar producto';
+  quitar.addEventListener('click', () => {
+    if (fila.dataset.fila) fila.classList.toggle('quitado');
+    else fila.remove();
+  });
+  fila.appendChild(quitar);
+  return fila;
+}
+
+function leerProductosEdicion(cont) {
+  const cambios = [];
+  const nuevos = [];
+  const eliminar = [];
+  cont.querySelectorAll('.prod-edicion').forEach(fila => {
+    const p = {};
+    fila.querySelectorAll('input').forEach(i => { p[i.dataset.clave] = i.value; });
+    if (fila.dataset.fila) {
+      if (fila.classList.contains('quitado')) eliminar.push(Number(fila.dataset.fila));
+      else cambios.push(Object.assign({ fila: Number(fila.dataset.fila) }, p));
+    } else if (String(p.nombre || '').trim()) {
+      nuevos.push(p);
+    }
+  });
+  return { cambios, nuevos, eliminar };
+}
+
+function abrirEdicion(pedido) {
+  const nuevo = !pedido;
+  estado.abierto = pedido || { datos: [], productos: [], fila: 0, nuevo: true };
+  const d = estado.abierto.datos;
+  $('detalle-id').textContent = nuevo ? 'Nuevo pedido' : d[C.id];
+  $('detalle-fecha').textContent = nuevo ? '' : 'Editando';
+
+  const cuerpo = $('detalle-cuerpo');
+  cuerpo.innerHTML = '';
+
+  const total = Math.max(estado.datos.encabezados.length, C.origen + 1);
+  const rejilla = crear('div', 'rejilla-edicion');
+  for (let i = 1; i < total; i++) {
+    const etiqueta = estado.datos.encabezados[i] || 'Columna ' + (i + 1);
+    rejilla.appendChild(campoEdicion(i, etiqueta, d[i] === undefined ? (nuevo && i === C.estatus ? 'Aceptado' : (nuevo && i === C.tipo ? 'Envio' : '')) : d[i]));
+  }
+  const bloqueCampos = crear('div', 'bloque');
+  bloqueCampos.appendChild(crear('h3', '', 'Datos del pedido'));
+  bloqueCampos.appendChild(rejilla);
+  cuerpo.appendChild(bloqueCampos);
+
+  const bloqueProd = crear('div', 'bloque');
+  bloqueProd.appendChild(crear('h3', '', 'Productos'));
+  const listaProd = crear('div', 'lista-prod-edicion');
+  estado.abierto.productos.forEach(p => listaProd.appendChild(filaProductoEdicion(p)));
+  bloqueProd.appendChild(listaProd);
+  const agregar = crear('button', 'btn-claro', '+ Agregar producto');
+  agregar.type = 'button';
+  agregar.addEventListener('click', () => listaProd.appendChild(filaProductoEdicion({ cantidad: 1 })));
+  bloqueProd.appendChild(agregar);
+  cuerpo.appendChild(bloqueProd);
+
+  const pie = crear('div', 'pie-edicion');
+  const etiquetaAviso = crear('label', 'aviso-correo');
+  const casilla = crear('input');
+  casilla.type = 'checkbox';
+  casilla.checked = !nuevo;
+  casilla.hidden = nuevo;
+  etiquetaAviso.hidden = nuevo;
+  etiquetaAviso.appendChild(casilla);
+  etiquetaAviso.appendChild(document.createTextNode('Avisar por correo si cambia el estatus'));
+  pie.appendChild(etiquetaAviso);
+
+  const cancelar = crear('button', 'btn-claro', 'Cancelar');
+  cancelar.type = 'button';
+  cancelar.addEventListener('click', () => (nuevo ? cerrarDetalle() : abrirDetalle(pedido)));
+  const guardar = crear('button', 'btn-principal', nuevo ? 'Crear pedido' : 'Guardar cambios');
+  guardar.type = 'button';
+  guardar.addEventListener('click', () => guardarEdicion(pedido, rejilla, listaProd, casilla.checked, guardar));
+  pie.appendChild(cancelar);
+  pie.appendChild(guardar);
+  cuerpo.appendChild(pie);
+
+  $('fondo').classList.remove('oculto');
+  $('detalle').classList.remove('oculto');
+  $('detalle').setAttribute('aria-hidden', 'false');
+}
+
+async function guardarEdicion(pedido, rejilla, listaProd, avisar, boton) {
+  const campos = {};
+  rejilla.querySelectorAll('[data-col]').forEach(c => { campos[c.dataset.col] = c.value; });
+  const prods = leerProductosEdicion(listaProd);
+  const texto = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = 'Guardando...';
+  try {
+    if (!pedido) {
+      const nuevosProd = prods.nuevos.concat(prods.cambios);
+      const r = await llamar('admin-nuevo', { cuerpo: { campos, productos: nuevosProd } });
+      mostrarAviso('Pedido ' + r.idEnvio + ' creado.');
+    } else {
+      const r = await llamar('admin-guardar', { cuerpo: { idEnvio: pedido.datos[C.id], fila: pedido.fila, campos, avisar } });
+      if (prods.cambios.length || prods.nuevos.length || prods.eliminar.length) {
+        await llamar('admin-productos', { cuerpo: Object.assign({ idEnvio: pedido.datos[C.id] }, prods) });
+      }
+      mostrarAviso(r.enviado ? 'Cambios guardados y correo enviado.' : 'Cambios guardados.');
+    }
+    cerrarDetalle();
+    await cargar(false);
+  } catch (error) {
+    mostrarAviso(error.message);
+    boton.disabled = false;
+    boton.textContent = texto;
   }
 }
 
@@ -461,6 +624,8 @@ $('filtro-origen').addEventListener('change', evento => {
   estado.filtros.origen = evento.target.value;
   if (estado.datos) dibujarLista();
 });
+
+$('btn-nuevo').addEventListener('click', () => { if (estado.datos) abrirEdicion(null); });
 
 $('cerrar-detalle').addEventListener('click', cerrarDetalle);
 $('fondo').addEventListener('click', cerrarDetalle);

@@ -272,4 +272,4 @@ async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, produc
   return idEnvio;
 }
 
-module.exports = { agregarFilasConSeparador, calcularFilaSiguiente, agregarFilas, leerFilas, actualizarCeldas, limpiarRango, crearPedidoEnSheets };
+module.exports = { agregarFilasConSeparador, calcularFilaSiguiente, agregarFilas, leerFilas, actualizarCeldas, limpiarRango, crearPedidoEnSheets, generarIdEnvio, fechaPedido };
