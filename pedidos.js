@@ -287,18 +287,29 @@ function abrirDetalle(pedido) {
   cuerpo.innerHTML = '';
 
   const control = crear('div', 'bloque');
-  control.appendChild(crear('h3', '', 'Estatus'));
+  control.appendChild(crear('h3', '', 'Gestión del pedido'));
   const caja = crear('div', 'estatus-control');
-  const select = crear('select');
-  select.id = 'select-estatus';
+
+  const campo = (etiqueta, opciones, actual, id) => {
+    const cont = crear('label', 'campo-edicion');
+    cont.appendChild(crear('span', '', etiqueta));
+    const select = crear('select');
+    select.id = id;
+    Array.from(new Set(opciones.concat(actual ? [actual] : []))).forEach(op => {
+      const o = crear('option', '', op || '—');
+      o.value = op;
+      if (op === actual) o.selected = true;
+      select.appendChild(o);
+    });
+    cont.appendChild(select);
+    caja.appendChild(cont);
+    return select;
+  };
+
   const actual = d[C.estatus] || 'Aceptado';
-  Array.from(new Set(estado.datos.estatus.concat([actual]))).forEach(op => {
-    const o = crear('option', '', op);
-    o.value = op;
-    if (op === actual) o.selected = true;
-    select.appendChild(o);
-  });
-  caja.appendChild(select);
+  const selEstatus = campo('Estatus del pedido', estado.datos.estatus, actual, 'select-estatus');
+  const selDev = campo('Devolución solicitada', ['', 'Sí'], d[C.devolucion] || '', 'select-dev');
+  const selEstDev = campo('Estatus de la devolución', ['', 'Devolución en proceso', 'Devolución aceptada', 'Devolución completada'], d[C.estatusDev] || '', 'select-estdev');
 
   const etiquetaAviso = crear('label', 'aviso-correo');
   const casilla = crear('input');
@@ -307,20 +318,15 @@ function abrirDetalle(pedido) {
   casilla.checked = Boolean(String(d[C.correo] || '').trim());
   casilla.disabled = !String(d[C.correo] || '').trim();
   etiquetaAviso.appendChild(casilla);
-  etiquetaAviso.appendChild(document.createTextNode('Avisar al cliente por correo'));
+  etiquetaAviso.appendChild(document.createTextNode('Avisar al cliente por correo si cambia el estatus del pedido'));
   caja.appendChild(etiquetaAviso);
 
-  const guardar = crear('button', 'btn-principal', 'Guardar estatus');
+  const guardar = crear('button', 'btn-principal', 'Guardar cambios');
   guardar.type = 'button';
-  guardar.addEventListener('click', () => guardarEstatus(pedido, select.value, casilla.checked, guardar));
+  guardar.addEventListener('click', () => guardarGestion(pedido, { estatus: selEstatus.value, dev: selDev.value, estDev: selEstDev.value }, casilla.checked, guardar));
   caja.appendChild(guardar);
   control.appendChild(caja);
   cuerpo.appendChild(control);
-
-  const editar = crear('button', 'btn-claro btn-editar', 'Editar pedido completo');
-  editar.type = 'button';
-  editar.addEventListener('click', () => abrirEdicion(pedido));
-  cuerpo.appendChild(editar);
 
   const tienda = esTienda(pedido);
   const cliente = bloque('Cliente', [
@@ -403,182 +409,30 @@ function cerrarDetalle() {
   $('detalle').setAttribute('aria-hidden', 'true');
 }
 
-async function guardarEstatus(pedido, nuevo, avisar, boton) {
+async function guardarGestion(pedido, valores, avisar, boton) {
   const d = pedido.datos;
-  if (nuevo === (d[C.estatus] || 'Aceptado')) {
-    mostrarAviso('Ese ya es el estatus actual.');
+  const campos = {};
+  if (valores.estatus !== (d[C.estatus] || 'Aceptado')) campos[C.estatus] = valores.estatus;
+  if (valores.dev !== (d[C.devolucion] || '')) campos[C.devolucion] = valores.dev;
+  if (valores.estDev !== (d[C.estatusDev] || '')) campos[C.estatusDev] = valores.estDev;
+  if (!Object.keys(campos).length) {
+    mostrarAviso('No hay cambios que guardar.');
     return;
   }
   boton.disabled = true;
   boton.textContent = 'Guardando...';
   try {
-    const r = await llamar('admin-estatus', { cuerpo: { idEnvio: d[C.id], fila: pedido.fila, estatus: nuevo, avisar } });
-    d[C.estatus] = nuevo;
-    mostrarAviso(avisar ? (r.enviado ? 'Estatus guardado y correo enviado.' : 'Estatus guardado. No se pudo enviar el correo.') : 'Estatus guardado.');
+    const r = await llamar('admin-guardar', { cuerpo: { idEnvio: d[C.id], fila: pedido.fila, campos, avisar } });
+    Object.keys(campos).forEach(k => { d[k] = campos[k]; });
+    const cambioEstatus = Object.prototype.hasOwnProperty.call(campos, C.estatus);
+    mostrarAviso(cambioEstatus && avisar ? (r.enviado ? 'Guardado y correo enviado al cliente.' : 'Guardado. No se pudo enviar el correo.') : 'Cambios guardados.');
+    pedido.busqueda = textoBusqueda(pedido);
     dibujar();
     cerrarDetalle();
   } catch (error) {
     mostrarAviso(error.message);
     boton.disabled = false;
-    boton.textContent = 'Guardar estatus';
-  }
-}
-
-const OPCIONES = {
-  [C.tipo]: ['Envio', 'Tienda'],
-  [C.cancelada]: ['', 'Sí'],
-  [C.devolucion]: ['', 'Sí'],
-  [C.estatusDev]: ['', 'Devolución en proceso', 'Devolución aceptada', 'Devolución completada'],
-  [C.origen]: ['', 'México', 'España']
-};
-
-function campoEdicion(indice, etiqueta, valor) {
-  const cont = crear('label', 'campo-edicion');
-  cont.appendChild(crear('span', '', etiqueta));
-  let control;
-  if (indice === C.estatus || OPCIONES[indice]) {
-    control = crear('select');
-    const base = indice === C.estatus ? estado.datos.estatus : OPCIONES[indice];
-    Array.from(new Set(base.concat(valor ? [valor] : []))).forEach(op => {
-      const o = crear('option', '', op || '—');
-      o.value = op;
-      if (op === valor) o.selected = true;
-      control.appendChild(o);
-    });
-  } else {
-    control = crear('input');
-    control.type = 'text';
-    control.value = valor;
-  }
-  control.dataset.col = indice;
-  cont.appendChild(control);
-  return cont;
-}
-
-function filaProductoEdicion(p) {
-  const fila = crear('div', 'prod-edicion');
-  if (p.fila) fila.dataset.fila = p.fila;
-  [['nombre', 'Producto'], ['cantidad', 'Cant.'], ['talla', 'Talla'], ['color', 'Color'], ['grip', 'Grip'], ['belt', 'Belt']].forEach(([clave, etiqueta]) => {
-    const input = crear('input');
-    input.type = clave === 'cantidad' ? 'number' : 'text';
-    if (clave === 'cantidad') input.min = '1';
-    input.placeholder = etiqueta;
-    input.title = etiqueta;
-    input.dataset.clave = clave;
-    input.value = p[clave] === undefined ? '' : p[clave];
-    fila.appendChild(input);
-  });
-  const quitar = crear('button', 'btn-quitar', '✕');
-  quitar.type = 'button';
-  quitar.title = 'Quitar producto';
-  quitar.addEventListener('click', () => {
-    if (fila.dataset.fila) fila.classList.toggle('quitado');
-    else fila.remove();
-  });
-  fila.appendChild(quitar);
-  return fila;
-}
-
-function leerProductosEdicion(cont) {
-  const cambios = [];
-  const nuevos = [];
-  const eliminar = [];
-  cont.querySelectorAll('.prod-edicion').forEach(fila => {
-    const p = {};
-    fila.querySelectorAll('input').forEach(i => { p[i.dataset.clave] = i.value; });
-    if (fila.dataset.fila) {
-      if (fila.classList.contains('quitado')) eliminar.push(Number(fila.dataset.fila));
-      else cambios.push(Object.assign({ fila: Number(fila.dataset.fila) }, p));
-    } else if (String(p.nombre || '').trim()) {
-      nuevos.push(p);
-    }
-  });
-  return { cambios, nuevos, eliminar };
-}
-
-function abrirEdicion(pedido) {
-  const nuevo = !pedido;
-  estado.abierto = pedido || { datos: [], productos: [], fila: 0, nuevo: true };
-  const d = estado.abierto.datos;
-  $('detalle-id').textContent = nuevo ? 'Nuevo pedido' : d[C.id];
-  $('detalle-fecha').textContent = nuevo ? '' : 'Editando';
-
-  const cuerpo = $('detalle-cuerpo');
-  cuerpo.innerHTML = '';
-
-  const total = Math.max(estado.datos.encabezados.length, C.origen + 1);
-  const rejilla = crear('div', 'rejilla-edicion');
-  for (let i = 1; i < total; i++) {
-    const etiqueta = estado.datos.encabezados[i] || 'Columna ' + (i + 1);
-    rejilla.appendChild(campoEdicion(i, etiqueta, d[i] === undefined ? (nuevo && i === C.estatus ? 'Aceptado' : (nuevo && i === C.tipo ? 'Envio' : '')) : d[i]));
-  }
-  const bloqueCampos = crear('div', 'bloque');
-  bloqueCampos.appendChild(crear('h3', '', 'Datos del pedido'));
-  bloqueCampos.appendChild(rejilla);
-  cuerpo.appendChild(bloqueCampos);
-
-  const bloqueProd = crear('div', 'bloque');
-  bloqueProd.appendChild(crear('h3', '', 'Productos'));
-  const listaProd = crear('div', 'lista-prod-edicion');
-  estado.abierto.productos.forEach(p => listaProd.appendChild(filaProductoEdicion(p)));
-  bloqueProd.appendChild(listaProd);
-  const agregar = crear('button', 'btn-claro', '+ Agregar producto');
-  agregar.type = 'button';
-  agregar.addEventListener('click', () => listaProd.appendChild(filaProductoEdicion({ cantidad: 1 })));
-  bloqueProd.appendChild(agregar);
-  cuerpo.appendChild(bloqueProd);
-
-  const pie = crear('div', 'pie-edicion');
-  const etiquetaAviso = crear('label', 'aviso-correo');
-  const casilla = crear('input');
-  casilla.type = 'checkbox';
-  casilla.checked = !nuevo;
-  casilla.hidden = nuevo;
-  etiquetaAviso.hidden = nuevo;
-  etiquetaAviso.appendChild(casilla);
-  etiquetaAviso.appendChild(document.createTextNode('Avisar por correo si cambia el estatus'));
-  pie.appendChild(etiquetaAviso);
-
-  const cancelar = crear('button', 'btn-claro', 'Cancelar');
-  cancelar.type = 'button';
-  cancelar.addEventListener('click', () => (nuevo ? cerrarDetalle() : abrirDetalle(pedido)));
-  const guardar = crear('button', 'btn-principal', nuevo ? 'Crear pedido' : 'Guardar cambios');
-  guardar.type = 'button';
-  guardar.addEventListener('click', () => guardarEdicion(pedido, rejilla, listaProd, casilla.checked, guardar));
-  pie.appendChild(cancelar);
-  pie.appendChild(guardar);
-  cuerpo.appendChild(pie);
-
-  $('fondo').classList.remove('oculto');
-  $('detalle').classList.remove('oculto');
-  $('detalle').setAttribute('aria-hidden', 'false');
-}
-
-async function guardarEdicion(pedido, rejilla, listaProd, avisar, boton) {
-  const campos = {};
-  rejilla.querySelectorAll('[data-col]').forEach(c => { campos[c.dataset.col] = c.value; });
-  const prods = leerProductosEdicion(listaProd);
-  const texto = boton.textContent;
-  boton.disabled = true;
-  boton.textContent = 'Guardando...';
-  try {
-    if (!pedido) {
-      const nuevosProd = prods.nuevos.concat(prods.cambios);
-      const r = await llamar('admin-nuevo', { cuerpo: { campos, productos: nuevosProd } });
-      mostrarAviso('Pedido ' + r.idEnvio + ' creado.');
-    } else {
-      const r = await llamar('admin-guardar', { cuerpo: { idEnvio: pedido.datos[C.id], fila: pedido.fila, campos, avisar } });
-      if (prods.cambios.length || prods.nuevos.length || prods.eliminar.length) {
-        await llamar('admin-productos', { cuerpo: Object.assign({ idEnvio: pedido.datos[C.id] }, prods) });
-      }
-      mostrarAviso(r.enviado ? 'Cambios guardados y correo enviado.' : 'Cambios guardados.');
-    }
-    cerrarDetalle();
-    await cargar(false);
-  } catch (error) {
-    mostrarAviso(error.message);
-    boton.disabled = false;
-    boton.textContent = texto;
+    boton.textContent = 'Guardar cambios';
   }
 }
 
