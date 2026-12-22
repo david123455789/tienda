@@ -201,7 +201,7 @@ function generarIdEnvio() {
   return `PED-${partes}-${azar}`;
 }
 
-async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, productos, tipo: tipoEntrega, codigo, descuento: descuentoPedido }) {
+async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, productos, tipo: tipoEntrega, codigo, descuento: descuentoPedido, origen, omitirCorreos }) {
   const tipo = normalizarTipoEntrega(tipoEntrega);
   const idEnvio = generarIdEnvio();
 
@@ -243,6 +243,10 @@ async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, produc
     await actualizarCeldas(`Envio!X${filaEnvio[1]}`, [[referencia]]);
   }
 
+  if (origen && filaEnvio) {
+    await actualizarCeldas(`Envio!W${filaEnvio[1]}`, [[String(origen)]]);
+  }
+
   const filasProducto = (productos || []).map(producto => [
     idEnvio,
     producto.nombre || '',
@@ -255,6 +259,10 @@ async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, produc
 
   if (filasProducto.length) {
     await agregarFilasConSeparador('Producto', filasProducto);
+  }
+
+  if (omitirCorreos) {
+    return idEnvio;
   }
 
   try {

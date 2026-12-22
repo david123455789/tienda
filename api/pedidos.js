@@ -1,5 +1,5 @@
 const { obtenerUsuarioDesdeToken, obtenerFirestoreAdmin } = require('./_firebaseAdmin');
-const { leerFilas, actualizarCeldas } = require('./_sheetsPedidos');
+const { leerFilas, actualizarCeldas, crearPedidoEnSheets } = require('./_sheetsPedidos');
 const { enviarCorreoEstatus } = require('./_correo');
 const { cargarCatalogo, normalizar } = require('./_catalogo');
 const crypto = require('crypto');
@@ -227,9 +227,20 @@ async function mapaImagenes() {
       if (v.imagen_url && !m.colores[color]) m.colores[color] = v.imagen_url;
       if (!m.imagen && v.imagen_url) m.imagen = v.imagen_url;
     });
+    const lista = productos
+      .filter(p => String(p.activo || '').toUpperCase() === 'SI' && p.nombre)
+      .map(p => {
+        const m = mapa.get(normalizar(p.nombre));
+        const precios = variantes.filter(v => v.producto_slug === p.slug && Number(v.precio) > 0);
+        const colores = precios.map(v => ({ color: v.color, precio: Number(v.precio) }));
+        return { nombre: p.nombre, precio: Number(p.precio) || (colores[0] ? colores[0].precio : 0), colores, imagen: m ? m.imagen : '' };
+      });
+    mapa.lista = lista;
     return mapa;
   } catch (error) {
-    return new Map();
+    const vacio = new Map();
+    vacio.lista = [];
+    return vacio;
   }
 }
 
@@ -279,6 +290,7 @@ async function adminListar(res, admin) {
     usuario: { correo: admin.correo, nombre: admin.nombre, esPrincipal: admin.esPrincipal },
     encabezados,
     estatus: ESTATUS_PEDIDO,
+    catalogo: imagenes.lista || [],
     pedidos
   });
 }
@@ -390,6 +402,60 @@ async function adminGuardar(req, res) {
   return res.status(200).json({ ok: true, cambios: cambios.length, enviado });
 }
 
+async function adminNuevo(req, res) {
+  const c = leerCuerpo(req);
+  const texto = (v, max) => String(v === undefined || v === null ? '' : v).trim().slice(0, max || 200);
+  const tipo = c.tipo === 'tienda' ? 'tienda' : 'envio';
+  const nombre = [texto(c.nombre, 80), texto(c.apellidos, 80)].filter(Boolean).join(' ');
+  const telefono = texto(c.telefono, 30);
+
+  if (!texto(c.nombre) || !texto(c.apellidos) || !telefono) {
+    return res.status(400).json({ error: 'Escribe nombre, apellidos y teléfono del cliente.' });
+  }
+
+  const d = c.direccion && typeof c.direccion === 'object' ? c.direccion : {};
+  const direccion = {
+    calle: texto(d.calle), numero: texto(d.numero, 40), colonia: texto(d.colonia), ciudad: texto(d.ciudad),
+    estado: texto(d.estado), cp: texto(d.cp, 5), referencia: texto(d.referencia, 120), telefono
+  };
+
+  if (tipo === 'envio' && ['calle', 'numero', 'colonia', 'ciudad', 'estado', 'cp'].some(k => !direccion[k])) {
+    return res.status(400).json({ error: 'Completa la dirección de envío (la referencia es opcional).' });
+  }
+
+  const productos = (Array.isArray(c.productos) ? c.productos : [])
+    .map(p => ({
+      nombre: texto(p.nombre), cantidad: Math.max(1, Math.floor(Number(p.cantidad) || 1)), precio: Math.max(0, Number(p.precio) || 0),
+      talla: texto(p.talla, 40), color: texto(p.color, 60), grip: texto(p.grip, 40), belt: texto(p.belt, 40)
+    }))
+    .filter(p => p.nombre);
+
+  if (!productos.length) {
+    return res.status(400).json({ error: 'Agrega al menos un producto.' });
+  }
+
+  if (productos.some(p => !(p.precio > 0))) {
+    return res.status(400).json({ error: 'Cada producto necesita un precio mayor a cero.' });
+  }
+
+  const origen = ['México', 'España'].includes(c.origen) ? c.origen : '';
+
+  const idEnvio = await crearPedidoEnSheets({
+    nombre,
+    correo: texto(c.correo, 120),
+    telefono,
+    direccion: tipo === 'tienda' ? { telefono } : direccion,
+    productos,
+    tipo,
+    codigo: texto(c.codigo, 40),
+    descuento: Math.max(0, Number(c.descuento) || 0),
+    origen,
+    omitirCorreos: true
+  });
+
+  return res.status(200).json({ ok: true, idEnvio });
+}
+
 async function adminAccesos(req, res, admin) {
   if (!admin.esPrincipal) {
     return res.status(403).json({ error: 'Solo el administrador principal puede cambiar accesos.' });
@@ -430,6 +496,7 @@ async function manejarAdmin(req, res, accion) {
     if (accion === 'admin-lista' && req.method === 'GET') return await adminListar(res, admin);
     if (accion === 'admin-estatus' && req.method === 'POST') return await adminCambiarEstatus(req, res);
     if (accion === 'admin-guardar' && req.method === 'POST') return await adminGuardar(req, res);
+    if (accion === 'admin-nuevo' && req.method === 'POST') return await adminNuevo(req, res);
     if (accion === 'admin-accesos') return await adminAccesos(req, res, admin);
 
     return res.status(404).json({ error: 'Acción no encontrada.' });

@@ -667,6 +667,207 @@ function mostrarVista(vista) {
   if (stats && estado.datos) dibujarEstadisticas();
 }
 
+function campoNuevo(etiqueta, id, opciones) {
+  const cont = crear('label', 'campo-edicion');
+  cont.appendChild(crear('span', '', etiqueta));
+  let control;
+  if (opciones && opciones.select) {
+    control = crear('select');
+    opciones.select.forEach(([valor, texto]) => {
+      const o = crear('option', '', texto);
+      o.value = valor;
+      control.appendChild(o);
+    });
+  } else {
+    control = crear('input');
+    control.type = (opciones && opciones.tipo) || 'text';
+    if (opciones && opciones.lista) control.setAttribute('list', opciones.lista);
+    if (opciones && opciones.max) control.maxLength = opciones.max;
+    if (opciones && opciones.inputmode) control.inputMode = opciones.inputmode;
+  }
+  control.id = id;
+  cont.appendChild(control);
+  if (opciones && opciones.clase) cont.classList.add(opciones.clase);
+  return cont;
+}
+
+function filaProductoNuevo(alCambiar) {
+  const fila = crear('div', 'prod-nuevo');
+  const defs = [['nombre', 'Producto', 'nombre-prod'], ['cantidad', 'Cant.', ''], ['precio', 'Precio', ''], ['talla', 'Talla', ''], ['color', 'Color', ''], ['grip', 'Grip', ''], ['belt', 'Belt', '']];
+  defs.forEach(([clave, etiqueta, clase]) => {
+    const input = crear('input', clase);
+    input.type = clave === 'cantidad' || clave === 'precio' ? 'number' : 'text';
+    if (clave === 'cantidad') { input.min = '1'; input.value = '1'; }
+    if (clave === 'precio') { input.min = '0'; input.step = '0.01'; input.inputMode = 'decimal'; }
+    if (clave === 'nombre') input.setAttribute('list', 'lista-catalogo');
+    input.placeholder = etiqueta;
+    input.title = etiqueta;
+    input.dataset.clave = clave;
+    input.addEventListener('input', () => {
+      if (clave === 'nombre' || clave === 'color') {
+        const item = (estado.datos.catalogo || []).find(x => sinAcentos(x.nombre) === sinAcentos(fila.querySelector('[data-clave="nombre"]').value));
+        if (item) {
+          const col = (item.colores || []).find(x => sinAcentos(x.color) === sinAcentos(fila.querySelector('[data-clave="color"]').value));
+          fila.querySelector('[data-clave="precio"]').value = col ? col.precio : (item.precio || '');
+        }
+      }
+      alCambiar();
+    });
+    fila.appendChild(input);
+  });
+  const quitar = crear('button', 'btn-quitar', '✕');
+  quitar.type = 'button';
+  quitar.title = 'Quitar producto';
+  quitar.addEventListener('click', () => { fila.remove(); alCambiar(); });
+  fila.appendChild(quitar);
+  return fila;
+}
+
+function abrirNuevoPedido() {
+  estado.abierto = { nuevo: true };
+  $('detalle-id').textContent = 'Nuevo pedido';
+  $('detalle-fecha').textContent = 'Pedido manual';
+
+  const cuerpo = $('detalle-cuerpo');
+  cuerpo.innerHTML = '';
+
+  const datalist = crear('datalist');
+  datalist.id = 'lista-catalogo';
+  (estado.datos.catalogo || []).forEach(x => {
+    const o = crear('option');
+    o.value = x.nombre;
+    datalist.appendChild(o);
+  });
+  cuerpo.appendChild(datalist);
+
+  const bloqueCliente = crear('div', 'bloque');
+  bloqueCliente.appendChild(crear('h3', '', 'Cliente'));
+  const rejCliente = crear('div', 'rejilla-edicion');
+  rejCliente.appendChild(campoNuevo('Nombre(s)', 'n-nombre'));
+  rejCliente.appendChild(campoNuevo('Apellidos', 'n-apellidos'));
+  rejCliente.appendChild(campoNuevo('Teléfono', 'n-telefono', { tipo: 'tel' }));
+  rejCliente.appendChild(campoNuevo('Correo (opcional)', 'n-correo', { tipo: 'email' }));
+  bloqueCliente.appendChild(rejCliente);
+  cuerpo.appendChild(bloqueCliente);
+
+  const bloqueEntrega = crear('div', 'bloque');
+  bloqueEntrega.appendChild(crear('h3', '', 'Entrega'));
+  const rejEntrega = crear('div', 'rejilla-edicion');
+  rejEntrega.appendChild(campoNuevo('Tipo de entrega', 'n-tipo', { select: [['envio', 'Envío a domicilio'], ['tienda', 'Recoge en tienda']] }));
+  rejEntrega.appendChild(campoNuevo('Origen', 'n-origen', { select: [['', '—'], ['México', 'Sale de México'], ['España', 'Se pide a España']] }));
+  const dir = crear('div', 'rejilla-edicion rejilla-dir');
+  dir.appendChild(campoNuevo('Código postal', 'n-cp', { max: 5, inputmode: 'numeric' }));
+  dir.appendChild(campoNuevo('Calle', 'n-calle'));
+  dir.appendChild(campoNuevo('Número', 'n-numero'));
+  dir.appendChild(campoNuevo('Colonia', 'n-colonia'));
+  dir.appendChild(campoNuevo('Ciudad', 'n-ciudad'));
+  dir.appendChild(campoNuevo('Estado', 'n-estado'));
+  dir.appendChild(campoNuevo('Referencias (opcional)', 'n-referencia', { max: 120, clase: 'campo-ancho' }));
+  bloqueEntrega.appendChild(rejEntrega);
+  bloqueEntrega.appendChild(dir);
+  cuerpo.appendChild(bloqueEntrega);
+
+  const bloqueProd = crear('div', 'bloque');
+  bloqueProd.appendChild(crear('h3', '', 'Productos'));
+  const listaProd = crear('div', 'lista-prod-edicion');
+  bloqueProd.appendChild(listaProd);
+  const bloquePago = crear('div', 'bloque');
+  bloquePago.appendChild(crear('h3', '', 'Pago'));
+  const rejPago = crear('div', 'rejilla-edicion');
+  rejPago.appendChild(campoNuevo('Código de descuento', 'n-codigo'));
+  rejPago.appendChild(campoNuevo('Descuento ($)', 'n-descuento', { tipo: 'number', inputmode: 'decimal' }));
+  bloquePago.appendChild(rejPago);
+  const totales = crear('div', 'totales-nuevo');
+  bloquePago.appendChild(totales);
+
+  const recalcular = () => {
+    const filas = Array.from(listaProd.querySelectorAll('.prod-nuevo'));
+    const subtotal = filas.reduce((suma, f) => suma + numero(f.querySelector('[data-clave="precio"]').value) * Math.max(1, numero(f.querySelector('[data-clave="cantidad"]').value) || 1), 0);
+    const descuento = Math.min(numero($('n-descuento').value), subtotal);
+    const base = subtotal - descuento;
+    const tienda = $('n-tipo').value === 'tienda';
+    const envio = tienda || !base ? 0 : (base >= 5000 ? 0 : 280);
+    totales.innerHTML = '';
+    [['Subtotal', subtotal - descuento], ['Envío', envio], ['Total', base + envio]].forEach(([n, v]) => {
+      const f = crear('div', 'total-fila' + (n === 'Total' ? ' total-final' : ''));
+      f.appendChild(crear('span', '', n));
+      f.appendChild(crear('strong', '', '$ ' + v.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
+      totales.appendChild(f);
+    });
+    dir.classList.toggle('oculto', tienda);
+  };
+
+  listaProd.appendChild(filaProductoNuevo(recalcular));
+  const agregar = crear('button', 'btn-claro', '+ Agregar producto');
+  agregar.type = 'button';
+  agregar.addEventListener('click', () => listaProd.appendChild(filaProductoNuevo(recalcular)));
+  bloqueProd.appendChild(agregar);
+  cuerpo.appendChild(bloqueProd);
+  cuerpo.appendChild(bloquePago);
+
+  ['n-tipo', 'n-descuento'].forEach(id => $(id).addEventListener('input', recalcular));
+  recalcular();
+
+  const pie = crear('div', 'pie-edicion');
+  const cancelar = crear('button', 'btn-claro', 'Cancelar');
+  cancelar.type = 'button';
+  cancelar.addEventListener('click', cerrarDetalle);
+  const crearBtn = crear('button', 'btn-principal', 'Crear pedido');
+  crearBtn.type = 'button';
+  crearBtn.addEventListener('click', () => guardarNuevoPedido(listaProd, crearBtn));
+  pie.appendChild(cancelar);
+  pie.appendChild(crearBtn);
+  cuerpo.appendChild(pie);
+
+  $('fondo').classList.remove('oculto');
+  $('detalle').classList.remove('oculto');
+  $('detalle').setAttribute('aria-hidden', 'false');
+}
+
+async function guardarNuevoPedido(listaProd, boton) {
+  const v = id => $(id).value.trim();
+  const tipo = v('n-tipo');
+  const requeridos = ['n-nombre', 'n-apellidos', 'n-telefono'].concat(tipo === 'envio' ? ['n-cp', 'n-calle', 'n-numero', 'n-colonia', 'n-ciudad', 'n-estado'] : []);
+  const faltante = requeridos.find(id => !v(id));
+  if (faltante) {
+    $(faltante).focus();
+    mostrarAviso('Completa los campos obligatorios.');
+    return;
+  }
+
+  const productos = Array.from(listaProd.querySelectorAll('.prod-nuevo')).map(f => {
+    const p = {};
+    f.querySelectorAll('input').forEach(i => { p[i.dataset.clave] = i.value.trim(); });
+    return p;
+  }).filter(p => p.nombre);
+
+  if (!productos.length || productos.some(p => !(numero(p.precio) > 0))) {
+    mostrarAviso('Agrega al menos un producto con su precio.');
+    return;
+  }
+
+  const cuerpo = {
+    nombre: v('n-nombre'), apellidos: v('n-apellidos'), telefono: v('n-telefono'), correo: v('n-correo'),
+    tipo, origen: v('n-origen'),
+    direccion: { cp: v('n-cp'), calle: v('n-calle'), numero: v('n-numero'), colonia: v('n-colonia'), ciudad: v('n-ciudad'), estado: v('n-estado'), referencia: v('n-referencia') },
+    productos, codigo: v('n-codigo'), descuento: numero(v('n-descuento'))
+  };
+
+  const texto = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = 'Creando...';
+  try {
+    const r = await llamar('admin-nuevo', { cuerpo });
+    mostrarAviso('Pedido ' + r.idEnvio + ' creado.');
+    cerrarDetalle();
+    await cargar(false);
+  } catch (error) {
+    mostrarAviso(error.message);
+    boton.disabled = false;
+    boton.textContent = texto;
+  }
+}
+
 async function cargar(silencioso) {
   try {
     const datos = await llamar('admin-lista');
@@ -780,6 +981,7 @@ $('filtro-origen').addEventListener('change', evento => {
   aplicarFiltros();
 });
 
+$('btn-nuevo').addEventListener('click', () => { if (estado.datos) abrirNuevoPedido(); });
 $('tab-pedidos').addEventListener('click', () => mostrarVista('pedidos'));
 $('tab-stats').addEventListener('click', () => mostrarVista('stats'));
 $('stats-periodo').addEventListener('change', () => { if (estado.datos) dibujarEstadisticas(); });
