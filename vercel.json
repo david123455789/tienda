@@ -5,6 +5,14 @@
       "destination": "/api/confirmar-pedido?webhook=mp"
     },
     {
+      "source": "/api/v1/pedidos",
+      "destination": "/api/externo?recurso=pedidos"
+    },
+    {
+      "source": "/api/v1/ventas",
+      "destination": "/api/externo?recurso=ventas"
+    },
+    {
       "source": "/pedidos",
       "destination": "/pedidos.html"
     },

@@ -875,6 +875,7 @@ async function cargar(silencioso) {
     estado.datos = datos;
     $('barra-usuario').textContent = datos.usuario.correo;
     $('btn-accesos').classList.toggle('oculto', !datos.usuario.esPrincipal);
+    $('btn-api').classList.toggle('oculto', !datos.usuario.esPrincipal);
     $('pantalla-acceso').classList.add('oculto');
     $('app').classList.remove('oculto');
     if (!$('vista-stats').classList.contains('oculto')) dibujarEstadisticas();
@@ -993,6 +994,7 @@ document.addEventListener('keydown', evento => {
   if (evento.key === 'Escape') {
     cerrarDetalle();
     $('modal-accesos').classList.add('oculto');
+    $('modal-api').classList.add('oculto');
   }
 });
 
@@ -1014,6 +1016,87 @@ $('form-accesos').addEventListener('submit', async evento => {
     dibujarAccesos();
   } catch (error) {
     $('accesos-mensaje').textContent = error.message;
+  }
+});
+
+function fechaCorta(ms) {
+  if (!ms) return '';
+  return new Date(ms).toLocaleString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function dibujarClaves(claves) {
+  const cont = $('lista-claves');
+  cont.innerHTML = '';
+  if (!claves.length) {
+    cont.appendChild(crear('p', 'modal-texto', 'Todavía no has creado ninguna clave.'));
+    return;
+  }
+  claves.forEach(c => {
+    const fila = crear('div', 'clave-item');
+    const info = crear('div');
+    info.appendChild(crear('strong', '', c.nombre));
+    info.appendChild(crear('small', '', c.prefijo + '… · ' + (c.datosCliente ? 'Con datos del cliente' : 'Sin datos del cliente')));
+    info.appendChild(crear('small', '', 'Creada ' + fechaCorta(c.creada) + ' · ' + (c.ultimoUso ? 'Último uso ' + fechaCorta(c.ultimoUso) : 'Sin usar todavía')));
+    fila.appendChild(info);
+    const revocar = crear('button', '', 'Revocar');
+    revocar.type = 'button';
+    revocar.addEventListener('click', async () => {
+      if (!window.confirm('¿Revocar la clave "' + c.nombre + '"? El sistema que la use dejará de funcionar.')) return;
+      try {
+        const r = await llamar('admin-claves', { cuerpo: { operacion: 'revocar', id: c.id } });
+        dibujarClaves(r.claves);
+      } catch (error) {
+        $('api-mensaje').textContent = error.message;
+      }
+    });
+    fila.appendChild(revocar);
+    cont.appendChild(fila);
+  });
+}
+
+async function abrirApi() {
+  $('api-mensaje').textContent = '';
+  $('clave-nueva').classList.add('oculto');
+  $('clave-valor').textContent = '';
+  $('api-url-pedidos').textContent = location.origin + '/api/v1/pedidos';
+  $('api-url-ventas').textContent = location.origin + '/api/v1/ventas';
+  $('modal-api').classList.remove('oculto');
+  $('lista-claves').innerHTML = '';
+  try {
+    const r = await llamar('admin-claves');
+    dibujarClaves(r.claves);
+  } catch (error) {
+    $('api-mensaje').textContent = error.message;
+  }
+}
+
+$('btn-api').addEventListener('click', abrirApi);
+$('cerrar-api').addEventListener('click', () => $('modal-api').classList.add('oculto'));
+$('modal-api').addEventListener('click', evento => {
+  if (evento.target === $('modal-api')) $('modal-api').classList.add('oculto');
+  const boton = evento.target.closest && evento.target.closest('[data-copiar]');
+  if (boton) {
+    const texto = $(boton.dataset.copiar).textContent;
+    navigator.clipboard.writeText(texto).then(() => {
+      boton.textContent = 'Copiado';
+      setTimeout(() => { boton.textContent = 'Copiar'; }, 1500);
+    }).catch(() => {
+      $('api-mensaje').textContent = 'No se pudo copiar. Selecciona el texto y cópialo.';
+    });
+  }
+});
+$('form-claves').addEventListener('submit', async evento => {
+  evento.preventDefault();
+  $('api-mensaje').textContent = '';
+  try {
+    const r = await llamar('admin-claves', { cuerpo: { operacion: 'crear', nombre: $('clave-nombre').value, datosCliente: $('clave-cliente').checked } });
+    $('clave-nombre').value = '';
+    $('clave-cliente').checked = false;
+    $('clave-valor').textContent = r.clave;
+    $('clave-nueva').classList.remove('oculto');
+    dibujarClaves(r.claves);
+  } catch (error) {
+    $('api-mensaje').textContent = error.message;
   }
 });
 

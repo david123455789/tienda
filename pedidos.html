@@ -31,6 +31,7 @@
       <button id="btn-nuevo" type="button" class="btn-principal">Nuevo pedido</button>
       <button id="btn-actualizar" type="button" class="btn-claro">Actualizar</button>
       <button id="btn-accesos" type="button" class="btn-claro oculto">Accesos</button>
+      <button id="btn-api" type="button" class="btn-claro oculto">Conexión API</button>
       <span id="barra-usuario" class="barra-usuario"></span>
       <button id="btn-salir" type="button" class="btn-claro">Salir</button>
     </div>
@@ -111,6 +112,42 @@
       <button type="submit" class="btn-principal">Dar acceso</button>
     </form>
     <p id="accesos-mensaje" class="acceso-mensaje" role="alert"></p>
+  </div>
+</div>
+
+<div id="modal-api" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-api">
+  <div class="modal-caja modal-ancha">
+    <button id="cerrar-api" type="button" class="cerrar" aria-label="Cerrar">&times;</button>
+    <h2 id="titulo-api">Conexión API</h2>
+    <p class="modal-texto">Claves de solo lectura para que otro sistema consulte tus pedidos y ventas. Nunca pueden modificar nada.</p>
+
+    <div class="api-bloque">
+      <h3>Direcciones</h3>
+      <div class="api-ruta"><span class="api-metodo">GET</span><code id="api-url-pedidos"></code><button type="button" class="btn-claro" data-copiar="api-url-pedidos">Copiar</button></div>
+      <p class="api-ayuda">Lista de pedidos con productos, montos y estatus. Filtros: <code>desde</code>, <code>hasta</code> (AAAA-MM-DD), <code>estatus</code>, <code>cancelados</code> (no / solo), <code>id</code>, <code>limite</code> (máx. 200) y <code>pagina</code>.</p>
+      <div class="api-ruta"><span class="api-metodo">GET</span><code id="api-url-ventas"></code><button type="button" class="btn-claro" data-copiar="api-url-ventas">Copiar</button></div>
+      <p class="api-ayuda">Resumen de ventas: totales, serie por <code>agrupar</code> (dia, semana o mes), por estatus, por estado, por origen y productos más vendidos. No cuenta pedidos cancelados.</p>
+      <p class="api-ayuda">La clave se envía en el encabezado <code>X-Api-Key</code>. Las fechas son hora de Ciudad de México.</p>
+    </div>
+
+    <div class="api-bloque">
+      <h3>Nueva clave</h3>
+      <form id="form-claves" class="form-claves">
+        <input id="clave-nombre" type="text" maxlength="60" placeholder="Nombre, por ejemplo: Sistema de administración" required>
+        <label class="api-opcion"><input id="clave-cliente" type="checkbox"> Incluir datos personales del cliente (nombre, correo, teléfono y dirección)</label>
+        <button type="submit" class="btn-principal">Crear clave</button>
+      </form>
+      <div id="clave-nueva" class="clave-nueva oculto">
+        <p>Copia la clave ahora. Por seguridad no se vuelve a mostrar.</p>
+        <div class="api-ruta"><code id="clave-valor"></code><button type="button" class="btn-claro" data-copiar="clave-valor">Copiar</button></div>
+      </div>
+    </div>
+
+    <div class="api-bloque">
+      <h3>Claves activas</h3>
+      <div id="lista-claves" class="lista-accesos"></div>
+    </div>
+    <p id="api-mensaje" class="acceso-mensaje" role="alert"></p>
   </div>
 </div>
 

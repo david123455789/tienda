@@ -205,3 +205,25 @@ h1,h2,h3,p{margin:0;}
   .fila-total{grid-column:2;}
   .barra-usuario{display:none;}
 }
+
+.modal-ancha{max-width:680px;}
+.api-bloque{margin-bottom:26px;}
+.api-bloque h3{font-size:13px;letter-spacing:0.18em;text-transform:uppercase;font-weight:500;color:var(--saddle);margin-bottom:12px;}
+.api-ruta{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;background:#fff;border:1px solid var(--borde);}
+.api-ruta code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-size:13px;}
+.api-ruta .btn-claro{padding:8px 14px;flex:none;}
+.api-metodo{flex:none;font-size:11px;letter-spacing:0.12em;padding:3px 8px;background:var(--pearl);border:1px solid var(--borde);}
+.api-ayuda{font-size:14px;color:var(--saddle);margin:8px 0 16px;}
+.api-ayuda code{font-size:13px;background:var(--pearl);padding:1px 5px;}
+.form-claves{display:flex;flex-direction:column;gap:12px;}
+.form-claves input[type="text"]{padding:12px 14px;border:1px solid var(--borde);background:#fff;border-radius:0;}
+.api-opcion{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--saddle);}
+.api-opcion input{margin-top:3px;}
+.clave-nueva{margin-top:16px;padding:14px;border:1px solid var(--saddle);background:var(--pearl);}
+.clave-nueva p{font-size:14px;margin-bottom:10px;}
+.clave-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--borde);}
+.clave-item strong{display:block;font-weight:500;font-size:16px;}
+.clave-item small{display:block;color:var(--saddle);font-size:13px;margin-top:2px;}
+.clave-item button{border:1px solid var(--borde);background:transparent;padding:6px 12px;cursor:pointer;font-size:13px;flex:none;}
+.clave-item button:hover{background:var(--pearl);}
+@media (max-width:600px){.api-ruta{flex-wrap:wrap;}.api-ruta code{flex-basis:100%;order:2}.api-ruta .btn-claro{margin-left:auto}}

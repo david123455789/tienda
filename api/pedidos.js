@@ -493,6 +493,68 @@ async function adminAccesos(req, res, admin) {
   return res.status(200).json({ principales, adicionales });
 }
 
+async function adminClaves(req, res, admin) {
+  if (!admin.esPrincipal) {
+    return res.status(403).json({ error: 'Solo el administrador principal puede manejar las claves.' });
+  }
+
+  const coleccion = obtenerFirestoreAdmin().collection('claves_api');
+  const listar = async () => {
+    const instantanea = await coleccion.get();
+    const claves = [];
+    instantanea.forEach(doc => {
+      const d = doc.data();
+      if (!d.activa) return;
+      const aMs = v => (v && v.toMillis ? v.toMillis() : (v instanceof Date ? v.getTime() : null));
+      claves.push({
+        id: doc.id,
+        nombre: d.nombre || '',
+        prefijo: d.prefijo || '',
+        datosCliente: Boolean(d.datosCliente),
+        creada: aMs(d.creada),
+        creadaPor: d.creadaPor || '',
+        ultimoUso: aMs(d.ultimoUso)
+      });
+    });
+    claves.sort((a, b) => (b.creada || 0) - (a.creada || 0));
+    return claves;
+  };
+
+  if (req.method === 'GET') {
+    return res.status(200).json({ claves: await listar() });
+  }
+
+  const { operacion, nombre, datosCliente, id } = leerCuerpo(req);
+
+  if (operacion === 'crear') {
+    const etiqueta = limpiarTexto(nombre).trim().slice(0, 60);
+    if (!etiqueta) return res.status(400).json({ error: 'Escribe un nombre para la clave.' });
+    const activas = await listar();
+    if (activas.length >= 20) return res.status(400).json({ error: 'Ya hay demasiadas claves activas. Revoca alguna.' });
+    const clave = 'iep_' + crypto.randomBytes(24).toString('base64url');
+    const huella = crypto.createHash('sha256').update(clave).digest('hex');
+    await coleccion.doc(huella).set({
+      nombre: etiqueta,
+      prefijo: clave.slice(0, 10),
+      datosCliente: Boolean(datosCliente),
+      activa: true,
+      creada: new Date(),
+      creadaPor: admin.correo,
+      ultimoUso: null
+    });
+    return res.status(200).json({ clave, claves: await listar() });
+  }
+
+  if (operacion === 'revocar') {
+    const identificador = String(id || '');
+    if (!/^[a-f0-9]{64}$/.test(identificador)) return res.status(400).json({ error: 'Clave no válida.' });
+    await coleccion.doc(identificador).update({ activa: false, revocada: new Date(), revocadaPor: admin.correo });
+    return res.status(200).json({ claves: await listar() });
+  }
+
+  return res.status(400).json({ error: 'Operación no válida.' });
+}
+
 async function manejarAdmin(req, res, accion) {
   try {
     const admin = await verificarAdmin(req);
@@ -502,6 +564,7 @@ async function manejarAdmin(req, res, accion) {
     if (accion === 'admin-guardar' && req.method === 'POST') return await adminGuardar(req, res);
     if (accion === 'admin-nuevo' && req.method === 'POST') return await adminNuevo(req, res);
     if (accion === 'admin-accesos') return await adminAccesos(req, res, admin);
+    if (accion === 'admin-claves') return await adminClaves(req, res, admin);
 
     return res.status(404).json({ error: 'Acción no encontrada.' });
   } catch (error) {
