@@ -616,17 +616,28 @@ function tallasAgotadasEn(base, tallasTexto, grip, hebilla) {
     .filter(talla => {
       const clave = claveTitulo(talla);
       const coinciden = elegidas.filter(v => v.o.some(o => claveTitulo(String(o).split('(')[0]) === clave));
-      return coinciden.length > 0 && coinciden.every(v => !v.a);
+      return coinciden.length > 0 ? coinciden.every(v => !v.a) : Boolean(base.estricto);
     });
 }
 
-function disponibilidadMaximilian(nombre, color, handle) {
-  const mx = productoMaximilianDe(nombre, color, handle);
+function disponibilidadMaximilian(nombre, color, handle, esMaximilian) {
+  const reglaSistema = Boolean(esMaximilian && usaHandleMax && inventarioMx && agotadosMax);
+  const tieneHandle = String(handle || '').trim() !== '';
+  const mx = reglaSistema && !tieneHandle ? null : productoMaximilianDe(nombre, color, handle);
+
+  if (reglaSistema && (!mx || !mx.v.length)) {
+    const soloSistema = entradasSistema(nombre, color);
+    soloSistema.estricto = true;
+    return { sinStock: soloSistema.every(v => !v.a), base: soloSistema, delSistema: true };
+  }
+
   if (!mx || !mx.v.length) return { sinStock: false, base: null };
 
   const claveColor = claveTitulo(color);
   const deColor = mx.v.filter(v => v.o.some(o => claveTitulo(o) === claveColor));
-  const base = deColor.length ? deColor : mx.v;
+  let base = deColor.length ? deColor : mx.v;
+
+  if (reglaSistema) base = base.concat(entradasSistema(nombre, color));
 
   return { sinStock: base.every(v => !v.a), base };
 }
@@ -643,6 +654,7 @@ async function cargarAgotadosMaximilian() {
 
 let usaInventarioMx = false;
 let inventarioMx = null;
+let usaHandleMax = false;
 
 function claveInv(texto) {
   return String(texto || '').replace(/\|/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -662,7 +674,14 @@ async function cargarInventarioMx() {
       nombres.add(n);
       colores.add(n + '|' + c);
     });
-    inventarioMx = { e: respuesta.e, o: respuesta.o || {}, nombres, colores };
+    const porNombre = new Map();
+    Object.keys(respuesta.e).forEach(k => {
+      const [n, c, t] = k.split('|');
+      const extras = Object.keys(respuesta.o || {}).filter(x => x.startsWith(k + '|'));
+      if (!porNombre.has(n)) porNombre.set(n, []);
+      porNombre.get(n).push({ c, t, cantidad: respuesta.e[k], extras: extras.map(x => ({ partes: x.slice(k.length + 1).split(' · '), cantidad: respuesta.o[x] })) });
+    });
+    inventarioMx = { e: respuesta.e, o: respuesta.o || {}, nombres, colores, porNombre };
   } catch (error) {  }
 }
 
@@ -704,6 +723,23 @@ function consultarInventarioMx(nombre, color, talla, grip, belt) {
   return total > 0;
 }
 
+function entradasSistema(nombre, color) {
+  if (!inventarioMx) return [];
+  const lista = inventarioMx.porNombre.get(claveInv(nombre)) || [];
+  const sinColor = !color || ['unico', 'color unico', 'sin color'].includes(textoPlano(color));
+  const c = claveInv(color);
+  const salida = [];
+  lista.forEach(item => {
+    if (!sinColor && item.c !== c) return;
+    if (item.extras.length) {
+      item.extras.forEach(x => salida.push({ o: [item.t].concat(x.partes), a: Number(x.cantidad) > 0 }));
+    } else {
+      salida.push({ o: [item.t], a: Number(item.cantidad) > 0 });
+    }
+  });
+  return salida;
+}
+
 function esProductoPropio(prod) {
   return String((prod && prod.categoria) || '').trim().toLowerCase() === 'propio';
 }
@@ -718,6 +754,7 @@ function tallasMexico(valor) {
 
 function crearProductosDesdeSheets(productosRows, variantesRows) {
   usaInventarioMx = productosRows.some(r => 'tallas_mexico' in r) || variantesRows.some(r => 'tallas_mexico' in r);
+  usaHandleMax = productosRows.some(r => 'handle_maximilian' in r) || variantesRows.some(r => 'handle_maximilian' in r);
   const variantesActivas = variantesRows
     .filter(variante => estaActivo(variante.activo))
     .map(variante => {
@@ -725,7 +762,8 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
       const disp = disponibilidadMaximilian(
         producto ? producto.nombre : '',
         variante.color,
-        variante.handle_maximilian
+        variante.handle_maximilian,
+        producto ? marcaDeCategoria(producto.categoria) === 'Maximilian' : false
       );
       return {
       id_variante: Number(variante.id_variante),
@@ -733,7 +771,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
       color: variante.color,
       precio: Number(variante.precio),
       price: Number(variante.precio),
-      stock: disp.sinStock ? 0 : Number(variante.stock),
+      stock: disp.sinStock ? 0 : (disp.delSistema ? Math.max(1, Number(variante.stock) || 0) : Number(variante.stock)),
       tallas: variante.tallas,
       tallasMx: tallasMexico(variante.tallas_mexico),
       mxVariantes: disp.base,
@@ -752,7 +790,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
 
       const dispProducto = primeraVariante
         ? null
-        : disponibilidadMaximilian(producto.nombre, '', producto.handle_maximilian);
+        : disponibilidadMaximilian(producto.nombre, '', producto.handle_maximilian, marcaDeCategoria(producto.categoria) === 'Maximilian');
 
       return {
         id: Number(producto.id),
@@ -769,7 +807,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
           .filter(Boolean),
         precio: primeraVariante ? primeraVariante.precio : Number(producto.precio),
         price: primeraVariante ? primeraVariante.precio : Number(producto.precio),
-        stock: primeraVariante ? primeraVariante.stock : (dispProducto && dispProducto.sinStock ? 0 : Number(producto.stock)),
+        stock: primeraVariante ? primeraVariante.stock : (dispProducto && dispProducto.sinStock ? 0 : (dispProducto && dispProducto.delSistema ? Math.max(1, Number(producto.stock) || 0) : Number(producto.stock))),
         mxVariantes: dispProducto ? dispProducto.base : null,
         tallas: primeraVariante ? primeraVariante.tallas : producto.tallas,
         tallasMx: primeraVariante ? [] : tallasMexico(producto.tallas_mexico),

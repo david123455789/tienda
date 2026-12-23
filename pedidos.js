@@ -891,6 +891,7 @@ async function cargar(silencioso) {
         : 'Tu sesión no es válida. Intenta de nuevo.';
     } else {
       mostrarAviso(error.message);
+      clearTimeout(mostrarAviso.t);
       $('pantalla-acceso').classList.add('oculto');
       $('app').classList.remove('oculto');
     }

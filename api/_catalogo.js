@@ -208,7 +208,8 @@ function textoPlano(texto) {
 
 function consultarInventarioMx(inv, nombre, color, talla, grip, belt) {
   const n = claveInv(nombre);
-  if (!inv || !inv.nombres.has(n)) return null;
+  if (!inv) return null;
+  if (!inv.nombres.has(n)) return false;
 
   const sinColor = !color || ['unico', 'color unico', 'sin color'].includes(textoPlano(color));
   const c = claveInv(color);
@@ -279,6 +280,27 @@ function calcularEnvio(subtotal, tipo) {
   return Number(subtotal) >= ENVIO_GRATIS_DESDE ? 0 : COSTO_ENVIO;
 }
 
+async function agotadoParaCompra(producto, colorMax, handleMax, item, variantes, productos) {
+  const marca = String(producto.categoria || '').trim().toLowerCase();
+  const esMaximilian = !['propio', 'tá, tchau', 'black saddle', 'equorum & hbc'].includes(marca);
+  const usaHandle = (variantes[0] && 'handle_maximilian' in variantes[0]) || (productos[0] && 'handle_maximilian' in productos[0]);
+
+  if (esMaximilian && usaHandle) {
+    const [inv, lista] = await Promise.all([leerInventarioMx(), leerMaximilian()]);
+
+    if (inv && lista) {
+      const handle = String(handleMax || '').trim().toLowerCase();
+      const enMaximilian = Boolean(handle) && lista.some(p => p.handle === handle);
+      const hayEnSistema = consultarInventarioMx(inv, producto.nombre, colorMax || item.color, item.talla, item.grip, item.belt) === true;
+
+      if (!enMaximilian) return !hayEnSistema;
+      if (hayEnSistema) return false;
+    }
+  }
+
+  return tallaAgotadaEnMaximilian(producto.nombre, colorMax, handleMax, item.talla, item.grip, item.belt);
+}
+
 async function validarProductos(productosCliente, tipoEntrega) {
   if (!Array.isArray(productosCliente) || productosCliente.length === 0) {
     throw errorCatalogo('Tu carrito está vacío.');
@@ -339,7 +361,7 @@ async function validarProductos(productosCliente, tipoEntrega) {
       );
     }
 
-    if (await tallaAgotadaEnMaximilian(producto.nombre, colorMax, handleMax, item.talla, item.grip, item.belt)) {
+    if (await agotadoParaCompra(producto, colorMax, handleMax, item, variantes, productos)) {
       throw errorCatalogo(
         `"${producto.nombre}"${item.talla ? ' en talla ' + item.talla : ''} se agotó. Quítalo del carrito o elige otra opción.`,
         409
