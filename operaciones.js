@@ -673,7 +673,7 @@ function textoPlano(valor) {
 function consultarInventarioMx(nombre, color, talla, grip, belt) {
   if (!inventarioMx) return null;
   const n = claveInv(nombre);
-  if (!inventarioMx.nombres.has(n)) return null;
+  if (!inventarioMx.nombres.has(n)) return false;
 
   const sinColor = !color || ['unico', 'color unico', 'sin color'].includes(textoPlano(color));
   const c = claveInv(color);
@@ -1672,7 +1672,7 @@ function clasificarEntrega(item) {
     const gripTexto = item.grip && item.grip.textContent !== undefined ? item.grip.textContent : item.grip;
     const beltTexto = item.belt && item.belt.textContent !== undefined ? item.belt.textContent : item.belt;
     const hay = consultarInventarioMx(prod.nombre, varianteItem ? varianteItem.color : item.color, tallaTexto, gripTexto, beltTexto);
-    if (hay !== null) return hay ? 'inmediata' : 'especial';
+    return hay ? 'inmediata' : 'especial';
   }
   if (!usaInventarioMx) return '';
   const fuente = item.idVariante
