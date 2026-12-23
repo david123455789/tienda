@@ -383,7 +383,7 @@ function vistaListaVisible() {
 }
 
 async function cargarProductos() {
-  await cargarAgotadosMaximilian();
+  await Promise.all([cargarAgotadosMaximilian(), cargarInventarioMx()]);
   const INTENTOS = 4;
   let ultimoError = null;
   let lista = [];
@@ -642,6 +642,71 @@ async function cargarAgotadosMaximilian() {
 }
 
 let usaInventarioMx = false;
+let inventarioMx = null;
+
+function claveInv(texto) {
+  return String(texto || '').replace(/\|/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+async function cargarInventarioMx() {
+  try {
+    const respuesta = await Promise.race([
+      fetch('/inventario-mx.json').then(r => (r.ok ? r.json() : null)),
+      new Promise(resolve => setTimeout(() => resolve(null), 2500))
+    ]);
+    if (!respuesta || !respuesta.e) return;
+    const nombres = new Set();
+    const colores = new Set();
+    Object.keys(respuesta.e).forEach(k => {
+      const [n, c] = k.split('|');
+      nombres.add(n);
+      colores.add(n + '|' + c);
+    });
+    inventarioMx = { e: respuesta.e, o: respuesta.o || {}, nombres, colores };
+  } catch (error) {  }
+}
+
+function textoPlano(valor) {
+  return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+}
+
+function consultarInventarioMx(nombre, color, talla, grip, belt) {
+  if (!inventarioMx) return null;
+  const n = claveInv(nombre);
+  if (!inventarioMx.nombres.has(n)) return null;
+
+  const sinColor = !color || ['unico', 'color unico', 'sin color'].includes(textoPlano(color));
+  const c = claveInv(color);
+  if (!sinColor && !inventarioMx.colores.has(n + '|' + c)) return false;
+
+  const sinTalla = !talla || ['sin talla', 'unica', 'talla unica', 'unitalla', 'one size', 'talla one size'].includes(textoPlano(talla));
+  const t = claveInv(talla);
+  const extras = [claveInv(grip), claveInv(belt)].filter(Boolean);
+  const candidatos = [extras.join(' · ')].concat(extras.length > 1 ? [extras[0]] : []).filter(Boolean);
+
+  let total = 0;
+  let existe = false;
+  Object.keys(inventarioMx.e).forEach(k => {
+    const [kn, kc, kt] = k.split('|');
+    if (kn !== n) return;
+    if (!sinColor && kc !== c) return;
+    if (!sinTalla && kt !== t) return;
+    existe = true;
+    let cantidad = inventarioMx.e[k];
+    for (const extra of candidatos) {
+      const clave = k + '|' + extra;
+      if (clave in inventarioMx.o) { cantidad = inventarioMx.o[clave]; break; }
+    }
+    total += Number(cantidad) || 0;
+  });
+
+  if (!existe) return false;
+  return total > 0;
+}
+
+function esProductoPropio(prod) {
+  return String((prod && prod.categoria) || '').trim().toLowerCase() === 'propio';
+}
 
 function normalizarTalla(t) {
   return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
@@ -1600,13 +1665,21 @@ function agregarAlCarrito(product) {
 function clasificarEntrega(item) {
   const prod = productos.find(p => p.id === item.id);
   if (prod && prod.entregaInmediata) return 'inmediata';
+  if (!prod || esProductoPropio(prod)) return '';
+  if (inventarioMx) {
+    const varianteItem = item.idVariante ? (prod.variantes || []).find(v => v.id_variante === item.idVariante) : null;
+    const tallaTexto = item.talla && item.talla.textContent !== undefined ? item.talla.textContent : item.talla;
+    const gripTexto = item.grip && item.grip.textContent !== undefined ? item.grip.textContent : item.grip;
+    const beltTexto = item.belt && item.belt.textContent !== undefined ? item.belt.textContent : item.belt;
+    const hay = consultarInventarioMx(prod.nombre, varianteItem ? varianteItem.color : item.color, tallaTexto, gripTexto, beltTexto);
+    if (hay !== null) return hay ? 'inmediata' : 'especial';
+  }
   if (!usaInventarioMx) return '';
-  if (!prod) return '';
   const fuente = item.idVariante
     ? (prod.variantes || []).find(v => v.id_variante === item.idVariante)
     : prod;
   const lista = fuente && fuente.tallasMx ? fuente.tallasMx : [];
-  const talla = normalizarTalla(item.talla);
+  const talla = normalizarTalla(item.talla && item.talla.textContent !== undefined ? item.talla.textContent : item.talla);
   if (talla === 'sin talla') return lista.length ? 'inmediata' : 'especial';
   return lista.includes(talla) ? 'inmediata' : 'especial';
 }
@@ -1623,7 +1696,7 @@ function actualizarEntregaProducto() {
   if (!caja) return;
   const prod = productoActual;
   caja.classList.remove('entrega-destacada');
-  if (!prod || (!usaInventarioMx && !prod.entregaInmediata)) { caja.classList.add('oculto'); return; }
+  if (!prod || esProductoPropio(prod) || (!usaInventarioMx && !inventarioMx && !prod.entregaInmediata)) { caja.classList.add('oculto'); return; }
   const fuente = varianteActual || ((prod.variantes || []).length ? null : prod);
   const agotado = fuente && Number(fuente.stock) <= 0;
   if (prod.entregaInmediata) {
@@ -1633,8 +1706,11 @@ function actualizarEntregaProducto() {
     caja.classList.remove('oculto');
     return;
   }
-  if (!fuente || agotado || !tallaSeleccionada) { caja.classList.add('oculto'); return; }
-  const tipo = clasificarEntrega({ id: prod.id, idVariante: varianteActual ? varianteActual.id_variante : null, talla: tallaSeleccionada });
+  if (!fuente || agotado) { caja.classList.add('oculto'); return; }
+  const botonGrip = document.querySelector('.grip-grid button.selected');
+  const botonBelt = document.querySelector('.belt-grid button.selected');
+  const tipo = clasificarEntrega({ id: prod.id, idVariante: varianteActual ? varianteActual.id_variante : null, talla: tallaSeleccionada, grip: botonGrip, belt: botonBelt });
+  if (!tipo) { caja.classList.add('oculto'); return; }
   const texto = tipo === 'inmediata'
     ? '<span class="entrega-etiqueta entrega-inmediata">Entrega inmediata · 2 a 3 días hábiles</span>'
     : '<span class="entrega-etiqueta entrega-especial">Pedido especial · 30 a 40 días hábiles</span><span class="entrega-detalle">Este artículo se gestiona directamente desde España.</span>';
@@ -3488,6 +3564,7 @@ function renderizarHebilla(beltTexto, variante, conservar) {
 
       const fuenteTallas = varianteActual || (productoActual && !(productoActual.variantes || []).length ? productoActual : null);
       if (fuenteTallas && fuenteTallas.tallas) renderizarTallas(fuenteTallas.tallas, true);
+      actualizarEntregaProducto();
     });
 
     grid.appendChild(boton);
@@ -3538,6 +3615,7 @@ function renderizarGrip(gripTexto, variante, conservar) {
       boton.classList.add('selected');
 
       if (varianteActual && varianteActual.tallas) renderizarTallas(varianteActual.tallas, true);
+      actualizarEntregaProducto();
     });
 
     gripGrid.appendChild(boton);

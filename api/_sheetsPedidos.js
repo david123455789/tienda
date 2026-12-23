@@ -1,6 +1,6 @@
 const { enviarCorreosDePedido } = require('./_correo');
 const crypto = require('crypto');
-const { calcularEnvio, normalizarTipoEntrega } = require('./_catalogo');
+const { calcularEnvio, normalizarTipoEntrega, calcularOrigenPedido } = require('./_catalogo');
 
 let tokenCache = { valor: null, expira: 0 };
 
@@ -243,8 +243,10 @@ async function crearPedidoEnSheets({ nombre, correo, telefono, direccion, produc
     await actualizarCeldas(`Envio!X${filaEnvio[1]}`, [[referencia]]);
   }
 
-  if (origen && filaEnvio) {
-    await actualizarCeldas(`Envio!W${filaEnvio[1]}`, [[String(origen)]]);
+  const origenFinal = origen || await calcularOrigenPedido(productos);
+
+  if (origenFinal && filaEnvio) {
+    await actualizarCeldas(`Envio!W${filaEnvio[1]}`, [[String(origenFinal)]]);
   }
 
   const filasProducto = (productos || []).map(producto => [

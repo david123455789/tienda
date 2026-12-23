@@ -172,6 +172,100 @@ async function tallaAgotadaEnMaximilian(nombre, color, handle, talla, grip, belt
   return revisar.every(v => !v.available);
 }
 
+let cacheInventarioMx = { datos: null, hasta: 0 };
+
+async function leerInventarioMx() {
+  if (cacheInventarioMx.datos && Date.now() < cacheInventarioMx.hasta) return cacheInventarioMx.datos;
+  const controlador = new AbortController();
+  const reloj = setTimeout(() => controlador.abort(), 4000);
+  try {
+    const r = await fetch('https://www.inequestrian.com.mx/inventario-mx.json', { signal: controlador.signal });
+    if (!r.ok) return null;
+    const json = await r.json();
+    if (!json || !json.e) return null;
+    const datos = { e: json.e, o: json.o || {}, nombres: new Set(), colores: new Set() };
+    Object.keys(json.e).forEach(k => {
+      const [n, c] = k.split('|');
+      datos.nombres.add(n);
+      datos.colores.add(n + '|' + c);
+    });
+    cacheInventarioMx = { datos, hasta: Date.now() + 2 * 60 * 1000 };
+    return datos;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
+function claveInv(texto) {
+  return String(texto || '').replace(/\|/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function textoPlano(texto) {
+  return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+}
+
+function consultarInventarioMx(inv, nombre, color, talla, grip, belt) {
+  const n = claveInv(nombre);
+  if (!inv || !inv.nombres.has(n)) return null;
+
+  const sinColor = !color || ['unico', 'color unico', 'sin color'].includes(textoPlano(color));
+  const c = claveInv(color);
+  if (!sinColor && !inv.colores.has(n + '|' + c)) return false;
+
+  const sinTalla = !talla || ['sin talla', 'unica', 'talla unica', 'unitalla', 'one size', 'talla one size'].includes(textoPlano(talla));
+  const t = claveInv(talla);
+  const extras = [claveInv(grip), claveInv(belt)].filter(Boolean);
+  const candidatos = [extras.join(' · ')].concat(extras.length > 1 ? [extras[0]] : []).filter(Boolean);
+
+  let total = 0;
+  let existe = false;
+  Object.keys(inv.e).forEach(k => {
+    const [kn, kc, kt] = k.split('|');
+    if (kn !== n) return;
+    if (!sinColor && kc !== c) return;
+    if (!sinTalla && kt !== t) return;
+    existe = true;
+    let cantidad = inv.e[k];
+    for (const extra of candidatos) {
+      const clave = k + '|' + extra;
+      if (clave in inv.o) { cantidad = inv.o[clave]; break; }
+    }
+    total += Number(cantidad) || 0;
+  });
+
+  return existe ? total > 0 : false;
+}
+
+async function calcularOrigenPedido(productosPedido) {
+  try {
+    const [{ productos }, inv] = await Promise.all([cargarCatalogo(), leerInventarioMx()]);
+    let hayEspana = false;
+    let hayDesconocido = false;
+    let hayMexico = false;
+
+    (productosPedido || []).forEach(item => {
+      const nombre = claveInv(item.nombre);
+      const producto = productos.find(p => claveInv(p.nombre) === nombre);
+      if (!producto) { hayDesconocido = true; return; }
+      const propio = String(producto.categoria || '').trim().toLowerCase() === 'propio';
+      const inmediato = /peluche/i.test(producto.nombre || '') || /^(si|sí|1|true)$/i.test(String(producto.entrega_inmediata || '').trim());
+      if (propio || inmediato) { hayMexico = true; return; }
+      const hay = consultarInventarioMx(inv, producto.nombre, item.color, item.talla, item.grip, item.belt);
+      if (hay === null) hayDesconocido = true;
+      else if (hay) hayMexico = true;
+      else hayEspana = true;
+    });
+
+    if (hayEspana) return 'España';
+    if (hayMexico && !hayDesconocido) return 'México';
+    return '';
+  } catch (error) {
+    return '';
+  }
+}
+
 const COSTO_ENVIO = 280;
 const ENVIO_GRATIS_DESDE = 5000;
 
@@ -280,4 +374,4 @@ async function validarProductos(productosCliente, tipoEntrega) {
   };
 }
 
-module.exports = { cargarCatalogo, normalizar, validarProductos, parsearCsv, COSTO_ENVIO, ENVIO_GRATIS_DESDE, calcularEnvio, normalizarTipoEntrega };
+module.exports = { calcularOrigenPedido, cargarCatalogo, normalizar, validarProductos, parsearCsv, COSTO_ENVIO, ENVIO_GRATIS_DESDE, calcularEnvio, normalizarTipoEntrega };

@@ -754,7 +754,7 @@ function abrirNuevoPedido() {
   bloqueEntrega.appendChild(crear('h3', '', 'Entrega'));
   const rejEntrega = crear('div', 'rejilla-edicion');
   rejEntrega.appendChild(campoNuevo('Tipo de entrega', 'n-tipo', { select: [['envio', 'Envío a domicilio'], ['tienda', 'Recoge en tienda']] }));
-  rejEntrega.appendChild(campoNuevo('Origen', 'n-origen', { select: [['', '—'], ['México', 'Sale de México'], ['España', 'Se pide a España']] }));
+  rejEntrega.appendChild(campoNuevo('Origen', 'n-origen', { select: [['', 'Automático'], ['México', 'Sale de México'], ['España', 'Se pide a España']] }));
   const dir = crear('div', 'rejilla-edicion rejilla-dir');
   dir.appendChild(campoNuevo('Código postal', 'n-cp', { max: 5, inputmode: 'numeric' }));
   dir.appendChild(campoNuevo('Calle', 'n-calle'));
