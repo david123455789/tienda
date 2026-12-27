@@ -187,12 +187,14 @@ function construirMegaMenu() {
     '<div class="mega-cabecera">' +
       '<button type="button" class="mega-cerrar" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>' +
       '<img class="mega-logo" src="imagenes/logo.png" alt="In Equestrian Shop">' +
+      '<div class="mega-iconos"></div>' +
     '</div>' +
     '<div class="mega-cuerpo">' +
       '<ul class="mega-col mega-marcas"></ul>' +
       '<div class="mega-col mega-categorias"></div>' +
       '<div class="mega-col mega-subs"></div>' +
       '<div class="mega-fotos"></div>' +
+      '<div class="mega-lista-movil"></div>' +
     '</div>';
   document.body.appendChild(megaMenu);
 
@@ -201,10 +203,27 @@ function construirMegaMenu() {
     cerrarMegaMenu();
     mostrarInicio();
   });
+
+  const iconos = megaMenu.querySelector('.mega-iconos');
+  [['btn-buscar', 'Buscar'], ['btn-cuenta', 'Cuenta'], ['btn-carrito', 'Carrito']].forEach(([id, etiqueta]) => {
+    const original = document.getElementById(id);
+    const svg = original ? original.querySelector('svg') : null;
+    if (!svg) return;
+    const b = crearNodoMega('button', 'mega-icono');
+    b.type = 'button';
+    b.setAttribute('aria-label', etiqueta);
+    b.appendChild(svg.cloneNode(true));
+    b.addEventListener('click', () => {
+      cerrarMegaMenu();
+      setTimeout(() => original.click(), 60);
+    });
+    iconos.appendChild(b);
+  });
 }
 
 function dibujarMegaMarcas() {
   const cont = megaMenu.querySelector('.mega-marcas');
+  const desplazamiento = cont.scrollLeft;
   cont.innerHTML = '';
   megaEstado.marcas.forEach((marca, i) => {
     const li = crearNodoMega('li');
@@ -223,6 +242,7 @@ function dibujarMegaMarcas() {
     li.appendChild(b);
     cont.appendChild(li);
   });
+  cont.scrollLeft = desplazamiento;
 }
 
 function dibujarMegaCategorias() {
@@ -288,13 +308,67 @@ function actualizarMegaSeleccion() {
   });
 }
 
+function productosDeMarcaParaMega(marca) {
+  const grupos = marca.categorias.map(cat => productosParaMega(cat.enlaces[0].categoria, ''));
+  const vistos = new Set();
+  const elegidos = [];
+  for (let ronda = 0; ronda < 4 && elegidos.length < 8; ronda++) {
+    grupos.forEach(g => {
+      const p = g[ronda];
+      if (p && !vistos.has(p.id) && elegidos.length < 8) {
+        vistos.add(p.id);
+        elegidos.push(p);
+      }
+    });
+  }
+  return elegidos;
+}
+
+function dibujarMegaListaMovil() {
+  const marca = megaEstado.marcas[megaEstado.marca];
+  const cont = megaMenu.querySelector('.mega-lista-movil');
+  cont.innerHTML = '';
+  marca.categorias.forEach((cat, i) => {
+    const grupo = crearNodoMega('div', 'mega-grupo');
+    const etiqueta = crearNodoMega('div', 'mega-grupo-etiqueta');
+    if (cat.nombre) {
+      etiqueta.appendChild(crearNodoMega('span', 'mega-indice', String(i + 1).padStart(2, '0')));
+      etiqueta.appendChild(crearNodoMega('span', '', cat.nombre));
+    }
+    grupo.appendChild(etiqueta);
+
+    const subs = crearNodoMega('div', 'mega-grupo-subs');
+    const categoriaBase = cat.enlaces[0].categoria;
+    const verTodo = crearNodoMega('button', 'mega-sub mega-sub-todo', 'Ver todo');
+    verTodo.type = 'button';
+    verTodo.addEventListener('click', () => {
+      cerrarMegaMenu();
+      filtrarProductos(categoriaBase, '');
+    });
+    subs.appendChild(verTodo);
+    cat.enlaces.forEach(enlace => {
+      const b = crearNodoMega('button', 'mega-sub', enlace.texto);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        cerrarMegaMenu();
+        enlace.nodo.click();
+      });
+      subs.appendChild(b);
+    });
+    grupo.appendChild(subs);
+    cont.appendChild(grupo);
+  });
+}
+
 function dibujarMegaFotos() {
   const marca = megaEstado.marcas[megaEstado.marca];
   const cat = marca.categorias[megaEstado.categoria] || marca.categorias[0];
   const cont = megaMenu.querySelector('.mega-fotos');
   cont.innerHTML = '';
   const categoria = cat.enlaces[0].categoria;
-  productosParaMega(categoria, megaEstado.sub).forEach(p => {
+  const lista = consultaEscritorio.matches ? productosParaMega(categoria, megaEstado.sub) : productosDeMarcaParaMega(marca);
+  cont.scrollLeft = 0;
+  lista.forEach(p => {
     const tarjeta = crearNodoMega('button', 'mega-foto');
     tarjeta.type = 'button';
     const img = document.createElement('img');
@@ -317,6 +391,7 @@ function dibujarMega() {
   dibujarMegaCategorias();
   dibujarMegaSubs();
   dibujarMegaFotos();
+  dibujarMegaListaMovil();
 }
 
 function abrirMegaMenu() {
@@ -383,12 +458,7 @@ function configurarMenuMovil() {
 
   boton.addEventListener('click', event => {
     event.stopPropagation();
-    if (consultaEscritorio.matches) {
-      alternarMegaMenu();
-      return;
-    }
-    if (panel.classList.contains('abierto')) cerrarMenuMovil();
-    else abrirMenuMovil();
+    alternarMegaMenu();
   });
 
   cerrar.addEventListener('click', cerrarMenuMovil);
