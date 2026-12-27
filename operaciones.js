@@ -127,10 +127,8 @@ function configurarMenuMovil() {
   const fondo = document.getElementById('menu-movil-fondo');
   const lista = document.getElementById('menu-movil-lista');
   const cerrar = document.getElementById('cerrar-menu-movil');
-  const referencia = document.getElementById('btn-buscar');
-  if (!boton || !panel || !fondo || !lista || !referencia) return;
+  if (!boton || !panel || !fondo || !lista) return;
 
-  const consulta = window.matchMedia('(max-width: 700px)');
   const menus = Array.from(document.querySelectorAll('.menu-principal'));
 
   function abrirMenuMovil() {
@@ -152,11 +150,7 @@ function configurarMenuMovil() {
   }
 
   function colocarMenus() {
-    menus.forEach(menu => {
-      if (consulta.matches) lista.appendChild(menu);
-      else referencia.parentNode.insertBefore(menu, referencia);
-    });
-    if (!consulta.matches) cerrarMenuMovil();
+    menus.forEach(menu => lista.appendChild(menu));
   }
 
   boton.addEventListener('click', event => {
@@ -178,9 +172,6 @@ function configurarMenuMovil() {
 
   const logo = document.getElementById('logo-inicio');
   if (logo) logo.addEventListener('click', cerrarMenuMovil);
-
-  if (consulta.addEventListener) consulta.addEventListener('change', colocarMenus);
-  else consulta.addListener(colocarMenus);
 
   colocarMenus();
 }
@@ -849,6 +840,7 @@ function rutaDeColeccion(categoria, subcategoria) {
 
   if (marca === 'IN Collection') partes.push('in-collection');
   else if (marca === 'Maximilian') partes.push('maximilian', slugTexto(categoria));
+  else if (marca === 'Accesorios') partes.push('accesorios');
   else partes.push(slugTexto(categoria));
 
   if (subcategoria) partes.push(slugTexto(etiquetaMenuColeccion(categoria, subcategoria)));
@@ -1813,6 +1805,7 @@ function marcaDeCategoria(categoria) {
   if (texto === 'tá, tchau') return 'Tá, Tchau';
   if (texto === 'black saddle') return 'Black Saddle';
   if (texto === 'equorum & hbc') return 'Equorum & HBC';
+  if (texto === 'accesorios caballos') return 'Accesorios';
   return 'Maximilian';
 }
 
