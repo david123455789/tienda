@@ -3,7 +3,7 @@ const productosDestacados = document.getElementById('productos-destacados');
 
 const tituloCatalogo = document.getElementById('titulo-catalogo');
 const descripcionCatalogo = document.getElementById('descripcion-catalogo');
-const tallas = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XS', '3XS', '4XS', '5XS', '6', '7', '8', '9', '10','Talla Grande(Hombre)','Talla Mediana(Mujer)','Talla Chica(Niños)'];
+const tallas = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XS', '3XS', '4XS', '5XS', '6', '7', '8', '9', '10','12','14','Talla Grande(Hombre)','Talla Mediana(Mujer)','Talla Chica(Niños)'];
 
 const vistaInicio = document.getElementById('vista-inicio');
 const vistaColeccion = document.getElementById('vista-coleccion');
@@ -964,6 +964,11 @@ function entradasSistema(nombre, color) {
   return salida;
 }
 
+function tieneExcepcionMx(fila) {
+  const clave = Object.keys(fila || {}).find(k => /^ex[a-z]*cion$/.test(textoSinAcentos(k)));
+  return clave ? /^(si|1|true|x)$/.test(textoSinAcentos(fila[clave])) : false;
+}
+
 function esProductoPropio(prod) {
   return String((prod && prod.categoria) || '').trim().toLowerCase() === 'propio';
 }
@@ -1038,6 +1043,7 @@ function crearProductosDesdeSheets(productosRows, variantesRows) {
         mxVariantes: dispProducto ? dispProducto.base : null,
         tallas: primeraVariante ? primeraVariante.tallas : producto.tallas,
         tallasMx: primeraVariante ? [] : tallasMexico(producto.tallas_mexico),
+        excepcionMx: tieneExcepcionMx(producto),
         entregaInmediata: /peluche/i.test(producto.nombre || '') || /^(si|sí|1|true)$/i.test(String(producto.entrega_inmediata || '').trim()),
         grip: producto.Grip || producto.grip || '',
         belt: producto.Belt || producto.belt || '',
@@ -1931,6 +1937,7 @@ function clasificarEntrega(item) {
   const prod = productos.find(p => p.id === item.id);
   if (prod && prod.entregaInmediata) return 'inmediata';
   if (!prod || esProductoPropio(prod)) return '';
+  if (prod.excepcionMx) return 'inmediata';
   if (inventarioMx) {
     const varianteItem = item.idVariante ? (prod.variantes || []).find(v => v.id_variante === item.idVariante) : null;
     const tallaTexto = item.talla && item.talla.textContent !== undefined ? item.talla.textContent : item.talla;
@@ -1961,7 +1968,7 @@ function actualizarEntregaProducto() {
   if (!caja) return;
   const prod = productoActual;
   caja.classList.remove('entrega-destacada');
-  if (!prod || esProductoPropio(prod) || (!usaInventarioMx && !inventarioMx && !prod.entregaInmediata)) { caja.classList.add('oculto'); return; }
+  if (!prod || esProductoPropio(prod) || (!usaInventarioMx && !inventarioMx && !prod.entregaInmediata && !prod.excepcionMx)) { caja.classList.add('oculto'); return; }
   const fuente = varianteActual || ((prod.variantes || []).length ? null : prod);
   const agotado = fuente && Number(fuente.stock) <= 0;
   if (prod.entregaInmediata) {

@@ -239,6 +239,12 @@ function consultarInventarioMx(inv, nombre, color, talla, grip, belt) {
   return existe ? total > 0 : false;
 }
 
+function tieneExcepcionMx(fila) {
+  const limpiar = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const clave = Object.keys(fila || {}).find(k => /^ex[a-z]*cion$/.test(limpiar(k)));
+  return clave ? /^(si|1|true|x)$/.test(limpiar(fila[clave])) : false;
+}
+
 async function calcularOrigenPedido(productosPedido) {
   try {
     const [{ productos }, inv] = await Promise.all([cargarCatalogo(), leerInventarioMx()]);
@@ -252,7 +258,7 @@ async function calcularOrigenPedido(productosPedido) {
       if (!producto) { hayDesconocido = true; return; }
       const propio = String(producto.categoria || '').trim().toLowerCase() === 'propio';
       const inmediato = /peluche/i.test(producto.nombre || '') || /^(si|sí|1|true)$/i.test(String(producto.entrega_inmediata || '').trim());
-      if (propio || inmediato) { hayMexico = true; return; }
+      if (propio || inmediato || tieneExcepcionMx(producto)) { hayMexico = true; return; }
       const hay = consultarInventarioMx(inv, producto.nombre, item.color, item.talla, item.grip, item.belt);
       if (hay === null) hayDesconocido = true;
       else if (hay) hayMexico = true;
