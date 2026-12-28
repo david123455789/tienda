@@ -187,14 +187,12 @@ function construirMegaMenu() {
     '<div class="mega-cabecera">' +
       '<button type="button" class="mega-cerrar" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>' +
       '<img class="mega-logo" src="imagenes/logo.png" alt="In Equestrian Shop">' +
-      '<div class="mega-iconos"></div>' +
     '</div>' +
     '<div class="mega-cuerpo">' +
       '<ul class="mega-col mega-marcas"></ul>' +
       '<div class="mega-col mega-categorias"></div>' +
       '<div class="mega-col mega-subs"></div>' +
       '<div class="mega-fotos"></div>' +
-      '<div class="mega-lista-movil"></div>' +
     '</div>';
   document.body.appendChild(megaMenu);
 
@@ -203,27 +201,10 @@ function construirMegaMenu() {
     cerrarMegaMenu();
     mostrarInicio();
   });
-
-  const iconos = megaMenu.querySelector('.mega-iconos');
-  [['btn-buscar', 'Buscar'], ['btn-cuenta', 'Cuenta'], ['btn-carrito', 'Carrito']].forEach(([id, etiqueta]) => {
-    const original = document.getElementById(id);
-    const svg = original ? original.querySelector('svg') : null;
-    if (!svg) return;
-    const b = crearNodoMega('button', 'mega-icono');
-    b.type = 'button';
-    b.setAttribute('aria-label', etiqueta);
-    b.appendChild(svg.cloneNode(true));
-    b.addEventListener('click', () => {
-      cerrarMegaMenu();
-      setTimeout(() => original.click(), 60);
-    });
-    iconos.appendChild(b);
-  });
 }
 
 function dibujarMegaMarcas() {
   const cont = megaMenu.querySelector('.mega-marcas');
-  const desplazamiento = cont.scrollLeft;
   cont.innerHTML = '';
   megaEstado.marcas.forEach((marca, i) => {
     const li = crearNodoMega('li');
@@ -242,7 +223,6 @@ function dibujarMegaMarcas() {
     li.appendChild(b);
     cont.appendChild(li);
   });
-  cont.scrollLeft = desplazamiento;
 }
 
 function dibujarMegaCategorias() {
@@ -308,66 +288,13 @@ function actualizarMegaSeleccion() {
   });
 }
 
-function productosDeMarcaParaMega(marca) {
-  const grupos = marca.categorias.map(cat => productosParaMega(cat.enlaces[0].categoria, ''));
-  const vistos = new Set();
-  const elegidos = [];
-  for (let ronda = 0; ronda < 4 && elegidos.length < 8; ronda++) {
-    grupos.forEach(g => {
-      const p = g[ronda];
-      if (p && !vistos.has(p.id) && elegidos.length < 8) {
-        vistos.add(p.id);
-        elegidos.push(p);
-      }
-    });
-  }
-  return elegidos;
-}
-
-function dibujarMegaListaMovil() {
-  const marca = megaEstado.marcas[megaEstado.marca];
-  const cont = megaMenu.querySelector('.mega-lista-movil');
-  cont.innerHTML = '';
-  marca.categorias.forEach((cat, i) => {
-    const grupo = crearNodoMega('div', 'mega-grupo');
-    const etiqueta = crearNodoMega('div', 'mega-grupo-etiqueta');
-    if (cat.nombre) {
-      etiqueta.appendChild(crearNodoMega('span', 'mega-indice', String(i + 1).padStart(2, '0')));
-      etiqueta.appendChild(crearNodoMega('span', '', cat.nombre));
-    }
-    grupo.appendChild(etiqueta);
-
-    const subs = crearNodoMega('div', 'mega-grupo-subs');
-    const categoriaBase = cat.enlaces[0].categoria;
-    const verTodo = crearNodoMega('button', 'mega-sub mega-sub-todo', 'Ver todo');
-    verTodo.type = 'button';
-    verTodo.addEventListener('click', () => {
-      cerrarMegaMenu();
-      filtrarProductos(categoriaBase, '');
-    });
-    subs.appendChild(verTodo);
-    cat.enlaces.forEach(enlace => {
-      const b = crearNodoMega('button', 'mega-sub', enlace.texto);
-      b.type = 'button';
-      b.addEventListener('click', () => {
-        cerrarMegaMenu();
-        enlace.nodo.click();
-      });
-      subs.appendChild(b);
-    });
-    grupo.appendChild(subs);
-    cont.appendChild(grupo);
-  });
-}
-
 function dibujarMegaFotos() {
   const marca = megaEstado.marcas[megaEstado.marca];
   const cat = marca.categorias[megaEstado.categoria] || marca.categorias[0];
   const cont = megaMenu.querySelector('.mega-fotos');
   cont.innerHTML = '';
   const categoria = cat.enlaces[0].categoria;
-  const lista = consultaEscritorio.matches ? productosParaMega(categoria, megaEstado.sub) : productosDeMarcaParaMega(marca);
-  cont.scrollLeft = 0;
+  const lista = productosParaMega(categoria, megaEstado.sub);
   lista.forEach(p => {
     const tarjeta = crearNodoMega('button', 'mega-foto');
     tarjeta.type = 'button';
@@ -391,7 +318,6 @@ function dibujarMega() {
   dibujarMegaCategorias();
   dibujarMegaSubs();
   dibujarMegaFotos();
-  dibujarMegaListaMovil();
 }
 
 function abrirMegaMenu() {
@@ -458,7 +384,12 @@ function configurarMenuMovil() {
 
   boton.addEventListener('click', event => {
     event.stopPropagation();
-    alternarMegaMenu();
+    if (consultaEscritorio.matches) {
+      alternarMegaMenu();
+      return;
+    }
+    if (panel.classList.contains('abierto')) cerrarMenuMovil();
+    else abrirMenuMovil();
   });
 
   cerrar.addEventListener('click', cerrarMenuMovil);
@@ -1046,6 +977,9 @@ function tallasMexico(valor) {
 }
 
 function crearProductosDesdeSheets(productosRows, variantesRows) {
+  productosRows.forEach(fila => {
+    if (String(fila.categoria || '').trim().toLowerCase() === 'equorum & hbc') fila.categoria = 'Horse Equipment';
+  });
   usaInventarioMx = productosRows.some(r => 'tallas_mexico' in r) || variantesRows.some(r => 'tallas_mexico' in r);
   usaHandleMax = productosRows.some(r => 'handle_maximilian' in r) || variantesRows.some(r => 'handle_maximilian' in r);
   const variantesActivas = variantesRows
@@ -1142,7 +1076,6 @@ function rutaDeColeccion(categoria, subcategoria) {
 
   if (marca === 'IN Collection') partes.push('in-collection');
   else if (marca === 'Maximilian') partes.push('maximilian', slugTexto(categoria));
-  else if (marca === 'Accesorios') partes.push('accesorios');
   else partes.push(slugTexto(categoria));
 
   if (subcategoria) partes.push(slugTexto(etiquetaMenuColeccion(categoria, subcategoria)));
@@ -2106,8 +2039,8 @@ function marcaDeCategoria(categoria) {
   if (texto === 'propio') return 'IN Collection';
   if (texto === 'tá, tchau') return 'Tá, Tchau';
   if (texto === 'black saddle') return 'Black Saddle';
-  if (texto === 'equorum & hbc') return 'Equorum & HBC';
-  if (texto === 'accesorios uno') return 'Accesorios';
+  if (texto === 'equorum & hbc' || texto === 'horse equipment') return 'Horse Equipment';
+  if (texto === 'riders gene') return 'Riders Gene';
   return 'Maximilian';
 }
 

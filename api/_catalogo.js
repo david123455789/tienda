@@ -282,7 +282,7 @@ function calcularEnvio(subtotal, tipo) {
 
 async function agotadoParaCompra(producto, colorMax, handleMax, item, variantes, productos) {
   const marca = String(producto.categoria || '').trim().toLowerCase();
-  const esMaximilian = !['propio', 'tá, tchau', 'black saddle', 'equorum & hbc', 'accesorios uno'].includes(marca);
+  const esMaximilian = !['propio', 'tá, tchau', 'black saddle', 'equorum & hbc', 'horse equipment', 'riders gene'].includes(marca);
   const usaHandle = (variantes[0] && 'handle_maximilian' in variantes[0]) || (productos[0] && 'handle_maximilian' in productos[0]);
 
   if (esMaximilian && usaHandle) {
