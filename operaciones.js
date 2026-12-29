@@ -3,7 +3,7 @@ const productosDestacados = document.getElementById('productos-destacados');
 
 const tituloCatalogo = document.getElementById('titulo-catalogo');
 const descripcionCatalogo = document.getElementById('descripcion-catalogo');
-const tallas = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XS', '3XS', '4XS', '5XS', '6', '7', '8', '9', '10','12','14','Talla Grande(Hombre)','Talla Mediana(Mujer)','Talla Chica(Niños)'];
+const tallas = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XS', '3XS', '4XS', '5XS', '6', '7', '8', '9', '10','12','14', '32', '30', '34', '36', '38', '40', '42', '44', '46', '48', '50','Talla Grande(Hombre)','Talla Mediana(Mujer)','Talla Chica(Niños)'];
 
 const vistaInicio = document.getElementById('vista-inicio');
 const vistaColeccion = document.getElementById('vista-coleccion');
