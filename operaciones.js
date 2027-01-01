@@ -480,7 +480,7 @@ function configurarMenu() {
       const category = button.closest('.menu-category');
 
       button.closest('.dropdown-menu').querySelectorAll('.menu-category').forEach(item => {
-        if (item !== category) {
+        if (item !== category && item.querySelector(':scope > .category-btn')) {
           item.classList.remove('open');
         }
       });
