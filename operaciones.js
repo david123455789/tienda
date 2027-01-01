@@ -123,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const consultaEscritorio = window.matchMedia('(min-width: 901px)');
 let megaMenu = null;
-let megaEstado = { marcas: [], marca: 0, categoria: 0, sub: null };
+let megaEstado = { marcas: [], marca: 0, categoria: 0, sub: null, directo: null };
 
 function textoSinAcentos(texto) {
   return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
@@ -215,6 +215,7 @@ function dibujarMegaMarcas() {
       megaEstado.marca = i;
       megaEstado.categoria = 0;
       megaEstado.sub = null;
+      megaEstado.directo = null;
       dibujarMega();
     };
     b.addEventListener('mouseenter', elegir);
@@ -232,21 +233,37 @@ function dibujarMegaCategorias() {
   const conNombre = marca.categorias.some(c => c.nombre);
   megaMenu.classList.toggle('mega-sin-categorias', !conNombre);
   if (!conNombre) return;
+  let numero = 0;
   marca.categorias.forEach((cat, i) => {
-    const b = crearNodoMega('button', 'mega-categoria' + (i === megaEstado.categoria ? ' activa' : ''));
-    b.type = 'button';
-    b.appendChild(crearNodoMega('span', 'mega-indice', String(i + 1).padStart(2, '0')));
-    b.appendChild(crearNodoMega('span', '', cat.nombre));
-    const elegir = () => {
-      if (megaEstado.categoria === i) return;
-      megaEstado.categoria = i;
-      megaEstado.sub = null;
-      dibujarMega();
-    };
-    b.addEventListener('mouseenter', elegir);
-    b.addEventListener('focus', elegir);
-    b.addEventListener('click', elegir);
-    cont.appendChild(b);
+    const elementos = cat.nombre
+      ? [{ nombre: cat.nombre, directo: null }]
+      : cat.enlaces.map(enlace => ({ nombre: enlace.texto, directo: enlace }));
+    elementos.forEach(elemento => {
+      numero += 1;
+      const activa = megaEstado.categoria === i && megaEstado.directo === elemento.directo;
+      const b = crearNodoMega('button', 'mega-categoria' + (activa ? ' activa' : ''));
+      b.type = 'button';
+      b.appendChild(crearNodoMega('span', 'mega-indice', String(numero).padStart(2, '0')));
+      b.appendChild(crearNodoMega('span', '', elemento.nombre));
+      const elegir = () => {
+        if (megaEstado.categoria === i && megaEstado.directo === elemento.directo) return;
+        megaEstado.categoria = i;
+        megaEstado.sub = null;
+        megaEstado.directo = elemento.directo;
+        dibujarMega();
+      };
+      b.addEventListener('mouseenter', elegir);
+      b.addEventListener('focus', elegir);
+      b.addEventListener('click', () => {
+        if (elemento.directo) {
+          cerrarMegaMenu();
+          elemento.directo.nodo.click();
+        } else {
+          elegir();
+        }
+      });
+      cont.appendChild(b);
+    });
   });
 }
 
@@ -255,6 +272,7 @@ function dibujarMegaSubs() {
   const cat = marca.categorias[megaEstado.categoria] || marca.categorias[0];
   const cont = megaMenu.querySelector('.mega-subs');
   cont.innerHTML = '';
+  if (megaEstado.directo) return;
   const categoriaBase = cat.enlaces[0].categoria;
 
   const verTodo = crearNodoMega('button', 'mega-sub mega-sub-todo' + (megaEstado.sub === null ? ' activa' : ''), 'Ver todo');
@@ -294,7 +312,9 @@ function dibujarMegaFotos() {
   const cont = megaMenu.querySelector('.mega-fotos');
   cont.innerHTML = '';
   const categoria = cat.enlaces[0].categoria;
-  const lista = productosParaMega(categoria, megaEstado.sub);
+  const lista = megaEstado.directo
+    ? productosParaMega(megaEstado.directo.categoria, megaEstado.directo.subcategoria)
+    : productosParaMega(categoria, megaEstado.sub);
   lista.forEach(p => {
     const tarjeta = crearNodoMega('button', 'mega-foto');
     tarjeta.type = 'button';
@@ -323,7 +343,7 @@ function dibujarMega() {
 function abrirMegaMenu() {
   construirMegaMenu();
   cerrarPanelBusqueda();
-  megaEstado = { marcas: leerMenusParaMega(), marca: 0, categoria: 0, sub: null };
+  megaEstado = { marcas: leerMenusParaMega(), marca: 0, categoria: 0, sub: null, directo: null };
   if (!megaEstado.marcas.length) return;
   dibujarMega();
   megaMenu.classList.add('abierto');
